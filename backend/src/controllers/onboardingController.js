@@ -1,4 +1,5 @@
 import Onboarding from '../models/Onboarding.js'
+import { findPage } from '../services/pagination.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { assignId } from '../services/idService.js'
 import { getLink, linkEmployee } from '../services/employeeLink.js'
@@ -6,43 +7,26 @@ import { publishChange } from '../services/activity.js'
 import { afterOnboardingChange, prepareOnboarding, setStep } from '../services/onboardingService.js'
 
 export const getOnboardingRecords = async (req, res) => {
-  try {
-    const records = await Onboarding.find().sort({ createdAt: -1 })
-
-    res.json({
-      success: true,
-      count: records.length,
-      data: records,
-    })
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    })
-  }
+  res.json({
+    success: true,
+    ...(await findPage(Onboarding, {}, { createdAt: -1 }, req.query)),
+  })
 }
 
 export const getOnboardingById = async (req, res) => {
-  try {
-    const record = await Onboarding.findById(req.params.id)
+  const record = await Onboarding.findById(req.params.id)
 
-    if (!record) {
-      return res.status(404).json({
-        success: false,
-        message: 'Onboarding record not found',
-      })
-    }
-
-    res.json({
-      success: true,
-      data: record,
-    })
-  } catch (error) {
-    res.status(500).json({
+  if (!record) {
+    return res.status(404).json({
       success: false,
-      message: error.message,
+      message: 'Onboarding record not found',
     })
   }
+
+  res.json({
+    success: true,
+    data: record,
+  })
 }
 
 export const createOnboarding = async (req, res) => {
@@ -98,28 +82,21 @@ export const updateOnboarding = async (req, res) => {
 }
 
 export const deleteOnboarding = async (req, res) => {
-  try {
-    const record = await Onboarding.findByIdAndDelete(req.params.id)
+  const record = await Onboarding.findByIdAndDelete(req.params.id)
 
-    if (!record) {
-      return res.status(404).json({
-        success: false,
-        message: 'Onboarding record not found',
-      })
-    }
-
-    publishChange('onboarding', 'deleted', record, null)
-
-    res.json({
-      success: true,
-      message: 'Onboarding record deleted successfully',
-    })
-  } catch (error) {
-    res.status(500).json({
+  if (!record) {
+    return res.status(404).json({
       success: false,
-      message: error.message,
+      message: 'Onboarding record not found',
     })
   }
+
+  publishChange('onboarding', 'deleted', record, null)
+
+  res.json({
+    success: true,
+    message: 'Onboarding record deleted successfully',
+  })
 }
 
 

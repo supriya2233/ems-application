@@ -205,18 +205,25 @@ export async function syncEmployeeLeaveStatus({ employeeId, today = startOfToday
   const away = new Set(onLeaveToday)
   let changed = 0
 
-  for (const employee of employees) {
-    const shouldBe = away.has(employee.employeeId) ? 'On Leave' : 'Active'
-    if (employee.status === shouldBe) continue
+  // One bulk write for everyone whose status changes (not one query
+  // per person). Each update also checks the status we read, so an
+  // employee who was deactivated meanwhile is left alone.
+  const changes = employees
+    .map((employee) => ({ employee, shouldBe: away.has(employee.employeeId) ? 'On Leave' : 'Active' }))
+    .filter(({ employee, shouldBe }) => employee.status !== shouldBe)
 
-    const after = await Employee.findByIdAndUpdate(
-      employee._id,
-      { status: shouldBe },
-      { returnDocument: 'after' },
-    ).lean()
+  if (changes.length > 0) {
+    await Employee.bulkWrite(
+      changes.map(({ employee, shouldBe }) => ({
+        updateOne: { filter: { _id: employee._id, status: employee.status }, update: { $set: { status: shouldBe } } },
+      })),
+      { ordered: false },
+    )
 
-    publishChange('employees', 'updated', employee, after, { actor: 'System' })
-    changed += 1
+    for (const { employee, shouldBe } of changes) {
+      publishChange('employees', 'updated', employee, { ...employee, status: shouldBe }, { actor: 'System' })
+      changed += 1
+    }
   }
 
   return changed

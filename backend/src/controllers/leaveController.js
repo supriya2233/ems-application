@@ -1,4 +1,5 @@
 import Leave from '../models/Leave.js'
+import { findPage } from '../services/pagination.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { getLink, linkEmployee } from '../services/employeeLink.js'
 import { publishChange } from '../services/activity.js'
@@ -12,53 +13,39 @@ import {
 import { INACTIVE_STATUSES, startOfToday } from '../services/leaveRules.js'
 
 export const getLeaves = async (req, res) => {
-  try {
-    const leaves = await Leave.find().sort({
-      from: 1,
-      createdAt: -1,
-    })
-
-    res.status(200).json({
-      success: true,
-      count: leaves.length,
-      data: leaves,
-    })
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch leave requests',
-      error: error.message,
-    })
-  }
+  res.status(200).json({
+    success: true,
+    ...(await findPage(Leave, {}, { from: 1, createdAt: -1 }, req.query)),
+  })
 }
 
 export const getLeaveById = async (req, res) => {
-  try {
-    const leave =
-      await Leave.findById(req.params.id)
+  const leave =
+    await Leave.findById(req.params.id)
 
-    if (!leave) {
-      return res.status(404).json({
-        success: false,
-        message: 'Leave request not found',
-      })
-    }
-
-    res.status(200).json({
-      success: true,
-      data: leave,
-    })
-  } catch (error) {
-    res.status(500).json({
+  if (!leave) {
+    return res.status(404).json({
       success: false,
-      message: 'Failed to fetch leave request',
-      error: error.message,
+      message: 'Leave request not found',
     })
   }
+
+  res.status(200).json({
+    success: true,
+    data: leave,
+  })
 }
 
 export const createLeave = async (req, res) => {
   const body = { ...req.body }
+  // A new request always starts as Pending; approving it is a separate
+  // step (PUT with a status), so a client cannot file a pre-approved leave.
+  delete body.status
+  delete body.decisionNote
+  delete body._id
+  delete body.createdAt
+  delete body.updatedAt
+  body.status = 'Pending'
   await linkEmployee(body, getLink(Leave))
 
   // Working days, overlap check (never trusts `days` from the browser)

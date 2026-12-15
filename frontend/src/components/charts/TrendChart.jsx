@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 
 import ChartTooltip from './ChartTooltip'
-import { formatCompact, niceTicks, seriesColor, useElementWidth } from '../../utils/charts'
+import { formatCompact, niceTicks, seriesColor, useChartPointer, useElementWidth } from '../../utils/charts'
 
 const PAD = { top: 16, right: 36, bottom: 28, left: 40 }
 
@@ -17,6 +17,7 @@ function TrendChart({ data, valueKey, name, format = String, height = 220, label
   const [ref, width] = useElementWidth()
   const [hover, setHover] = useState(null)
   const gradientId = useId()
+  const pointer = useChartPointer(data.length, setHover, label)
 
   const plotW = Math.max(width - PAD.left - PAD.right, 0)
   const plotH = height - PAD.top - PAD.bottom
@@ -40,14 +41,14 @@ function TrendChart({ data, valueKey, name, format = String, height = 220, label
   }
 
   return (
-    <div className="chart" ref={ref}>
+    <div className="chart" ref={ref} {...pointer}>
       {width > 0 && (
         <svg
           width={width}
           height={height}
-          role="img"
-          aria-label={label}
+          aria-hidden="true"
           onMouseMove={onMove}
+          onPointerDown={onMove}
           onMouseLeave={() => setHover(null)}
         >
           <defs>
@@ -101,7 +102,11 @@ function TrendChart({ data, valueKey, name, format = String, height = 220, label
         </svg>
       )}
 
-      {hover !== null && data[hover] && (
+      <p className="visually-hidden" aria-live="polite">
+        {hover !== null && data[hover] ? `${data[hover].longLabel || data[hover].label}: ${name} ${format(values[hover])}` : ''}
+      </p>
+
+      {hover !== null && data[hover] && points[hover] && (
         <ChartTooltip
           x={points[hover][0]}
           y={PAD.top}

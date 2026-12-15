@@ -30,6 +30,18 @@ export function clientCount() {
   return clients.size
 }
 
+/* On shutdown: tell every open tab the stream is ending and close it. */
+export function closeAllClients() {
+  for (const res of clients) {
+    try {
+      res.end()
+    } catch {
+      // already gone
+    }
+  }
+  clients.clear()
+}
+
 /* GET /api/stream */
 export function streamHandler(req, res) {
   res.set({
@@ -48,6 +60,12 @@ export function streamHandler(req, res) {
   // A comment line every 25 s keeps proxies from closing an
   // idle connection.
   const heartbeat = setInterval(() => res.write(': ping\n\n'), 25000)
+
+  // A tab that is gone mid-write must not crash the server.
+  res.on('error', () => {
+    clearInterval(heartbeat)
+    clients.delete(res)
+  })
 
   req.on('close', () => {
     clearInterval(heartbeat)

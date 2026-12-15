@@ -88,6 +88,10 @@ const recruitmentSchema = new mongoose.Schema(
   },
 )
 
+// Indexes for the fields lists are filtered and sorted by.
+recruitmentSchema.index({ status: 1, department: 1 })
+recruitmentSchema.index({ createdAt: -1 })
+
 const Recruitment = mongoose.model(
   'Recruitment',
   recruitmentSchema,

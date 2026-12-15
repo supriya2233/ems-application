@@ -289,7 +289,7 @@ function SystemStatus() {
 
       {api.state === 'down' && (
         <p className="help-status-hint">
-          Start the backend with <code>npm run dev</code> in the <code>backend</code> folder and make sure MongoDB is running.
+          The HR data service is unreachable. Contact your workspace administrator or retry in a moment.
         </p>
       )}
     </section>

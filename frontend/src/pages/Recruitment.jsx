@@ -47,6 +47,8 @@ function Recruitment() {
   const [candidates, setCandidates] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  // Shown inside the add / edit dialog, where the person is looking.
+  const [formError, setFormError] = useState('')
 
   const [view, setView] = useState(() => localStorage.getItem(VIEW_KEY) || 'board')
   const [search, setSearch] = useState('')
@@ -183,6 +185,7 @@ function Recruitment() {
   const closeModal = () => {
     if (saving) return
 
+    setFormError('')
     setShowModal(false)
     setEditingCandidate(null)
     setForm(initialForm)
@@ -202,7 +205,7 @@ function Recruitment() {
 
     try {
       setSaving(true)
-      setError('')
+      setFormError('')
 
       const payload = {
         ...form,
@@ -224,7 +227,7 @@ function Recruitment() {
       setEditingCandidate(null)
       setForm(initialForm)
     } catch (err) {
-      setError(err.message || 'Failed to save recruitment record')
+      setFormError(err.message || 'Failed to save recruitment record')
       setSaving(false)
     }
   }
@@ -446,6 +449,11 @@ function Recruitment() {
       {showModal && (
         <Modal title={editingCandidate ? 'Edit Candidate' : 'Add Candidate'} onClose={closeModal}>
           <form className="ui-form" onSubmit={handleSubmit}>
+            {formError && (
+              <div className="ui-alert ui-alert-error" role="alert">
+                {formError}
+              </div>
+            )}
             <div className="form-grid">
               <div className="form-group">
                 <label htmlFor="candidateId">Candidate ID</label>

@@ -1,49 +1,31 @@
 import Performance from '../models/Performance.js'
+import { findPage } from '../services/pagination.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { assignId } from '../services/idService.js'
 import { getLink, linkEmployee } from '../services/employeeLink.js'
 import { publishChange } from '../services/activity.js'
 
 export const getPerformanceRecords = async (req, res) => {
-  try {
-    const records = await Performance.find().sort({
-      createdAt: -1,
-    })
-
-    res.json({
-      success: true,
-      count: records.length,
-      data: records,
-    })
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    })
-  }
+  res.json({
+    success: true,
+    ...(await findPage(Performance, {}, { createdAt: -1 }, req.query)),
+  })
 }
 
 export const getPerformanceById = async (req, res) => {
-  try {
-    const record = await Performance.findById(req.params.id)
+  const record = await Performance.findById(req.params.id)
 
-    if (!record) {
-      return res.status(404).json({
-        success: false,
-        message: 'Performance record not found',
-      })
-    }
-
-    res.json({
-      success: true,
-      data: record,
-    })
-  } catch (error) {
-    res.status(500).json({
+  if (!record) {
+    return res.status(404).json({
       success: false,
-      message: error.message,
+      message: 'Performance record not found',
     })
   }
+
+  res.json({
+    success: true,
+    data: record,
+  })
 }
 
 export const createPerformance = async (req, res) => {
@@ -88,28 +70,21 @@ export const updatePerformance = async (req, res) => {
 }
 
 export const deletePerformance = async (req, res) => {
-  try {
-    const record = await Performance.findByIdAndDelete(
-      req.params.id,
-    )
+  const record = await Performance.findByIdAndDelete(
+    req.params.id,
+  )
 
-    if (!record) {
-      return res.status(404).json({
-        success: false,
-        message: 'Performance record not found',
-      })
-    }
-
-    publishChange('performance', 'deleted', record, null)
-
-    res.json({
-      success: true,
-      message: 'Performance record deleted successfully',
-    })
-  } catch (error) {
-    res.status(500).json({
+  if (!record) {
+    return res.status(404).json({
       success: false,
-      message: error.message,
+      message: 'Performance record not found',
     })
   }
+
+  publishChange('performance', 'deleted', record, null)
+
+  res.json({
+    success: true,
+    message: 'Performance record deleted successfully',
+  })
 }

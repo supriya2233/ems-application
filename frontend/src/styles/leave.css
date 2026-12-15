@@ -514,7 +514,7 @@
 
 .cal-event-pending {
   background: var(--color-surface);
-  border: var(--border-width-thin) dashed var(--cal-border);
+  border: var(--border-width-thin) dashed var(--cal-border, var(--cal-color));
   border-left-width: 3px;
 }
 
@@ -819,4 +819,13 @@
   .approval-actions > * {
     flex: 1;
   }
+}
+
+/* Approving would take the person below zero. */
+.approval-balance-deficit {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-error-text, var(--color-error));
+  font-weight: var(--font-weight-medium);
 }

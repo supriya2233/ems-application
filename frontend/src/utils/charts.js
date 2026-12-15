@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react'
  * Three of them are below 3:1 contrast on white, so every chart
  * also has a legend with values and a table view.
  */
-export const SERIES_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4']
+export const SERIES_COLORS = ['#0d7a52', '#0d9488', '#0284c7', '#d97706', '#6d28d9']
 
 export const seriesColor = (index) => SERIES_COLORS[index] ?? '#98a2b3'
 
@@ -60,4 +60,42 @@ export function useElementWidth() {
   }, [])
 
   return [ref, width]
+}
+
+/*
+ * Keyboard + touch access for a chart's tooltip. Spread `props` on
+ * the chart's wrapper:
+ *   - Tab focuses the chart and shows the first point; ← → Home End
+ *     move between points; Escape hides it; leaving clears it.
+ *   - Tapping a point (pointer events cover touch and pen) shows it.
+ * `announce` is a short text for a visually hidden live region, so
+ * screen readers hear the value that is shown.
+ */
+export function useChartPointer(count, setHover, label) {
+  const props = {
+    tabIndex: count > 0 ? 0 : undefined,
+    role: 'group',
+    'aria-label': label ? `${label}. Use the arrow keys to read each value.` : undefined,
+    onFocus: () => setHover((current) => (current === null ? 0 : current)),
+    onBlur: () => setHover(null),
+    onKeyDown: (event) => {
+      if (!count) return
+      const moves = {
+        ArrowRight: (i) => Math.min(count - 1, (i ?? -1) + 1),
+        ArrowLeft: (i) => Math.max(0, (i ?? 1) - 1),
+        Home: () => 0,
+        End: () => count - 1,
+      }
+      if (event.key === 'Escape') {
+        setHover(null)
+        return
+      }
+      const move = moves[event.key]
+      if (move) {
+        event.preventDefault()
+        setHover((current) => move(current))
+      }
+    },
+  }
+  return props
 }

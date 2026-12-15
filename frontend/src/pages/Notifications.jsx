@@ -64,19 +64,27 @@ function Notifications() {
 
   const openItem = (notification) => {
     if (notification.read) return
-    setItems((current) =>
-      current.map((item) => (item._id === notification._id ? { ...item, read: true } : item)),
-    )
-    markRead(notification._id).catch((err) => toast.error(err.message))
+    const setRead = (read) =>
+      setItems((current) =>
+        current.map((item) => (item._id === notification._id ? { ...item, read } : item)),
+      )
+    setRead(true)
+    // markRead shows its own error and returns false; undo here too.
+    markRead(notification._id).then((ok) => {
+      if (!ok) setRead(false)
+    })
   }
 
   const handleMarkAll = async () => {
-    setItems((current) => current.map((item) => ({ ...item, read: true })))
-    try {
-      await markAllRead()
+    let previous = null
+    setItems((current) => {
+      previous = current
+      return current.map((item) => ({ ...item, read: true }))
+    })
+    if (await markAllRead()) {
       toast.success('All notifications marked as read')
-    } catch (err) {
-      toast.error(err.message)
+    } else if (previous) {
+      setItems(previous)
     }
   }
 

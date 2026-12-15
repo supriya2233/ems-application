@@ -302,7 +302,7 @@ function Departments() {
               </div>
 
               <div className="form-group">
-                <label htmlFor="department-color">Colour</label>
+                <label htmlFor="department-color">Accent color</label>
                 <select id="department-color" value={values.color} onChange={setField('color')}>
                   {COLORS.map((color) => (
                     <option key={color} value={color}>{color.charAt(0).toUpperCase() + color.slice(1)}</option>

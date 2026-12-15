@@ -41,7 +41,7 @@ function NotificationBell() {
   }, [isOpen])
 
   const openItem = (notification) => {
-    if (!notification.read) markRead(notification._id).catch(() => {})
+    if (!notification.read) markRead(notification._id)
     setIsOpen(false)
   }
 
@@ -72,7 +72,7 @@ function NotificationBell() {
           <div className="notif-panel-header">
             <h2>Notifications</h2>
             {unreadCount > 0 && (
-              <button type="button" className="notif-text-button" onClick={() => markAllRead().catch(() => {})}>
+              <button type="button" className="notif-text-button" onClick={() => markAllRead()}>
                 Mark all read
               </button>
             )}

@@ -80,6 +80,11 @@ const performanceSchema = new mongoose.Schema(
   { timestamps: true },
 )
 
+// Indexes for the fields lists are filtered and sorted by.
+performanceSchema.index({ employeeId: 1, reviewDate: -1 })
+performanceSchema.index({ department: 1 })
+performanceSchema.index({ createdAt: -1 })
+
 const Performance = mongoose.model(
   'Performance',
   performanceSchema,

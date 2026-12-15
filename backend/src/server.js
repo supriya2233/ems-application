@@ -25,15 +25,48 @@ import { startScheduledJobs } from './services/jobs.js'
 import { errorHandler, notFound } from './middleware/errorHandler.js'
 import { clientContext } from './services/events.js'
 import { registerListeners } from './services/listeners.js'
-import { streamHandler } from './services/liveStream.js'
+import { closeAllClients, streamHandler } from './services/liveStream.js'
+import mongoose from 'mongoose'
 
 
 dotenv.config()
 
 const app = express()
 
-app.use(cors())
-app.use(express.json())
+app.disable('x-powered-by')
+
+// Only the EMS frontend may call the API from a browser. Add more
+// origins (comma-separated) with CORS_ORIGINS in backend/.env.
+const allowedOrigins = (
+  process.env.CORS_ORIGINS ||
+  'http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173'
+)
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean)
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // No Origin header: same-origin, curl, server-to-server.
+      callback(null, !origin || allowedOrigins.includes(origin))
+    },
+  }),
+)
+
+// Basic security headers (what helmet would set for a JSON API).
+app.use((req, res, next) => {
+  res.set({
+    'X-Content-Type-Options': 'nosniff',
+    'X-Frame-Options': 'DENY',
+    'Referrer-Policy': 'no-referrer',
+    'Cross-Origin-Resource-Policy': 'same-site',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+  })
+  next()
+})
+
+app.use(express.json({ limit: '1mb' }))
 
 // Remembers which browser tab sent the request (X-Client-Id), so
 // that tab can skip the toast for its own action.
@@ -42,10 +75,26 @@ app.use(clientContext)
 // What happens after a save: activity log, notifications, live push.
 registerListeners()
 
-app.get('/api/health', (req, res) => {
-  res.json({
-    success: true,
-    message: 'EMS backend is running',
+// Healthy only when the database answers too; 503 otherwise, so a
+// load balancer or the frontend can tell "up" from "up but broken".
+app.get('/api/health', async (req, res) => {
+  const connected = mongoose.connection.readyState === 1
+  let database = connected ? 'connected' : 'disconnected'
+
+  if (connected) {
+    try {
+      await mongoose.connection.db.admin().ping()
+    } catch {
+      database = 'unreachable'
+    }
+  }
+
+  const ok = database === 'connected'
+  res.status(ok ? 200 : 503).json({
+    success: ok,
+    message: ok ? 'EMS backend is running' : 'EMS backend is running but the database is not reachable',
+    database,
+    uptime: Math.round(process.uptime()),
   })
 })
 
@@ -88,13 +137,43 @@ const startServer = async () => {
 
   // Background checks (leave status, overdue onboarding steps):
   // run now, then every hour. See services/jobs.js.
-  startScheduledJobs()
+  const stopJobs = startScheduledJobs()
 
-  app.listen(PORT, () => {
+  const server = app.listen(PORT, () => {
     console.log(
       `EMS backend running on http://localhost:${PORT}`,
     )
   })
+
+  // Ctrl+C / container stop: stop taking requests, close the live
+  // streams, let a running job finish, then close the database.
+  let shuttingDown = false
+  const shutdown = async (signal) => {
+    if (shuttingDown) return
+    shuttingDown = true
+    console.log(`${signal} received, shutting down…`)
+
+    // Give up after 10 s so a stuck connection cannot block exit.
+    const force = setTimeout(() => {
+      console.error('Forced exit after 10 s')
+      process.exit(1)
+    }, 10000)
+    force.unref()
+
+    try {
+      closeAllClients()
+      await new Promise((resolve) => server.close(resolve))
+      await stopJobs()
+      await mongoose.connection.close()
+      process.exit(0)
+    } catch (error) {
+      console.error('Shutdown failed:', error)
+      process.exit(1)
+    }
+  }
+
+  process.on('SIGINT', () => shutdown('SIGINT'))
+  process.on('SIGTERM', () => shutdown('SIGTERM'))
 }
 
 startServer()

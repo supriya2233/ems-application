@@ -101,6 +101,11 @@ const assetSchema = new mongoose.Schema(
   },
 )
 
+// Indexes for the fields lists are filtered and sorted by.
+assetSchema.index({ employeeId: 1, status: 1 })
+assetSchema.index({ status: 1, category: 1 })
+assetSchema.index({ createdAt: -1 })
+
 const Asset = mongoose.model('Asset', assetSchema)
 
 export default Asset

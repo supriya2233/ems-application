@@ -2,6 +2,8 @@ import { useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 
+import { lockScroll, trapTab } from '../../hooks/useFocusTrap'
+
 /*
  * Accessible dialog.
  *
@@ -16,19 +18,6 @@ import { X } from 'lucide-react'
  *     focus returns to the button that opened it on close
  *   - the page behind does not scroll while it is open
  */
-
-const FOCUSABLE = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled]):not([type="hidden"])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',')
-
-// Several dialogs can be open at once (a confirm on top of a
-// form), so count them and unlock scrolling after the last one.
-let openDialogs = 0
 
 function Modal({
   isOpen = true,
@@ -64,15 +53,10 @@ function Modal({
 
     target.focus()
 
-    openDialogs += 1
-    document.body.style.overflow = 'hidden'
+    const unlock = lockScroll()
 
     return () => {
-      openDialogs -= 1
-
-      if (openDialogs === 0) {
-        document.body.style.overflow = ''
-      }
+      unlock()
 
       if (previouslyFocused && previouslyFocused.focus) {
         previouslyFocused.focus()
@@ -93,25 +77,9 @@ function Modal({
       return
     }
 
-    if (event.key !== 'Tab') return
-
-    const focusable = [...panelRef.current.querySelectorAll(FOCUSABLE)]
-
-    if (focusable.length === 0) {
-      event.preventDefault()
-      return
-    }
-
-    const first = focusable[0]
-    const last = focusable.at(-1)
-
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first.focus()
-    }
+    // Also wraps when focus is on the panel itself (a dialog with no
+    // fields), so Shift+Tab can't leave the dialog.
+    trapTab(event, panelRef.current)
   }
 
   return createPortal(

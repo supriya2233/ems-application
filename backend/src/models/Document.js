@@ -80,6 +80,12 @@ const documentSchema = new mongoose.Schema(
   { timestamps: true },
 )
 
+// Indexes for the fields lists are filtered and sorted by.
+documentSchema.index({ employeeId: 1 })
+documentSchema.index({ status: 1, expiryDate: 1 })
+documentSchema.index({ expiryDate: 1 })
+documentSchema.index({ createdAt: -1 })
+
 const Document = mongoose.model('Document', documentSchema)
 
 export default Document

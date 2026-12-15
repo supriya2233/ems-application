@@ -1,8 +1,5 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CircleAlert } from 'lucide-react'
-
-import { getTasks } from '../../services/taskService'
 
 /*
  * The four task statuses from the Task model. Every task has
@@ -10,45 +7,25 @@ import { getTasks } from '../../services/taskService'
  * drawn as one stacked bar.
  */
 const STATUSES = [
-  { name: 'Completed', className: 'completed' },
-  { name: 'In Progress', className: 'in-progress' },
-  { name: 'Pending', className: 'pending' },
-  { name: 'To Do', className: 'to-do' },
+  { name: 'Completed', className: 'completed', key: 'completed' },
+  { name: 'In Progress', className: 'in-progress', key: 'inProgress' },
+  { name: 'Pending', className: 'pending', key: 'pending' },
+  { name: 'To Do', className: 'to-do', key: 'todo' },
 ]
 
-function TaskOverview({ refreshKey = 0 }) {
-  const [tasks, setTasks] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    const loadTasks = async () => {
-      try {
-        // `loading` starts as true; live refreshes update quietly.
-        setError('')
-
-        const data = await getTasks()
-
-        setTasks(data)
-      } catch (error) {
-        setError(
-          error.message ||
-            'Failed to load task overview'
-        )
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    loadTasks()
-  }, [refreshKey])
-
-  const totalTasks = tasks.length
+/*
+ * Task progress from the dashboard's counts (GET /api/dashboard →
+ * tasks). The server counts "overdue" with the same rule as the
+ * Tasks page: due before today and not completed, so a task due
+ * today is not shown as late.
+ */
+function TaskOverview({ summary, loading = false, error = '' }) {
+  const counts = summary || {}
+  const totalTasks = Number(counts.total) || 0
 
   const statusCounts = STATUSES.map((status) => ({
     ...status,
-    count: tasks.filter((task) => task.status === status.name)
-      .length,
+    count: Number(counts[status.key]) || 0,
   }))
 
   const completed = statusCounts[0].count
@@ -58,15 +35,8 @@ function TaskOverview({ refreshKey = 0 }) {
       ? Math.round((completed / totalTasks) * 100)
       : 0
 
-  // Overdue isn't a status: it's any unfinished task past its due date.
-  const today = new Date()
-
-  const overdue = tasks.filter(
-    (task) =>
-      task.status !== 'Completed' &&
-      task.dueDate &&
-      new Date(task.dueDate) < today
-  ).length
+  // Overdue isn't a status: it's any unfinished task due before today.
+  const overdue = Number(counts.overdue) || 0
 
   const barDescription = statusCounts
     .map((status) => `${status.count} ${status.name.toLowerCase()}`)

@@ -18,7 +18,7 @@
   width: 36px;
   height: 36px;
   border-radius: var(--radius-round);
-  color: var(--color-white);
+  color: var(--color-on-primary);
   font-size: var(--font-size-caption);
   font-weight: var(--font-weight-semibold);
 }
@@ -387,7 +387,7 @@
   width: 28px;
   height: 28px;
   border-radius: var(--radius-round);
-  color: var(--color-white);
+  color: var(--color-on-primary);
   font-size: 11px;
   font-weight: var(--font-weight-semibold);
 }
@@ -594,16 +594,29 @@
 
 .org-column-v2 li {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--font-size-body-sm);
+}
+
+/* One person card; their direct reports are indented below it. */
+.org-person {
+  display: flex;
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2);
   background: var(--color-surface);
   border: var(--border-width-thin) solid var(--color-border);
   border-radius: var(--radius-sm);
-  font-size: var(--font-size-body-sm);
 }
 
-.org-column-v2 li > span {
+.org-column-v2 .org-reports {
+  margin-left: var(--space-4);
+  padding-left: var(--space-3);
+  border-left: var(--border-width-thin) solid var(--color-border);
+}
+
+.org-person > span {
   display: flex;
   flex-direction: column;
   min-width: 0;

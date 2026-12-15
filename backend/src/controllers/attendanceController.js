@@ -1,52 +1,31 @@
 import Attendance from '../models/Attendance.js'
+import { findPage } from '../services/pagination.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { getLink, linkEmployee } from '../services/employeeLink.js'
 import { publishChange } from '../services/activity.js'
 
 export const getAttendance = async (req, res) => {
-  try {
-    const attendance = await Attendance.find().sort({
-      date: -1,
-      createdAt: -1,
-    })
-
-    res.status(200).json({
-      success: true,
-      count: attendance.length,
-      data: attendance,
-    })
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch attendance',
-      error: error.message,
-    })
-  }
+  res.status(200).json({
+    success: true,
+    ...(await findPage(Attendance, {}, { date: -1, createdAt: -1 }, req.query)),
+  })
 }
 
 export const getAttendanceById = async (req, res) => {
-  try {
-    const attendance =
-      await Attendance.findById(req.params.id)
+  const attendance =
+    await Attendance.findById(req.params.id)
 
-    if (!attendance) {
-      return res.status(404).json({
-        success: false,
-        message: 'Attendance record not found',
-      })
-    }
-
-    res.status(200).json({
-      success: true,
-      data: attendance,
-    })
-  } catch (error) {
-    res.status(500).json({
+  if (!attendance) {
+    return res.status(404).json({
       success: false,
-      message: 'Failed to fetch attendance record',
-      error: error.message,
+      message: 'Attendance record not found',
     })
   }
+
+  res.status(200).json({
+    success: true,
+    data: attendance,
+  })
 }
 
 export const createAttendance = async (req, res) => {
@@ -89,30 +68,22 @@ export const updateAttendance = async (req, res) => {
 }
 
 export const deleteAttendance = async (req, res) => {
-  try {
-    const attendance =
-      await Attendance.findByIdAndDelete(
-        req.params.id,
-      )
+  const attendance =
+    await Attendance.findByIdAndDelete(
+      req.params.id,
+    )
 
-    if (!attendance) {
-      return res.status(404).json({
-        success: false,
-        message: 'Attendance record not found',
-      })
-    }
-
-    publishChange('attendance', 'deleted', attendance, null)
-
-    res.status(200).json({
-      success: true,
-      message: 'Attendance deleted successfully',
-    })
-  } catch (error) {
-    res.status(500).json({
+  if (!attendance) {
+    return res.status(404).json({
       success: false,
-      message: 'Failed to delete attendance',
-      error: error.message,
+      message: 'Attendance record not found',
     })
   }
+
+  publishChange('attendance', 'deleted', attendance, null)
+
+  res.status(200).json({
+    success: true,
+    message: 'Attendance deleted successfully',
+  })
 }

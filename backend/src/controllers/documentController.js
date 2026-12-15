@@ -1,4 +1,5 @@
 import Document from '../models/Document.js'
+import { findPage } from '../services/pagination.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { assignId } from '../services/idService.js'
 import { getLink, linkEmployee } from '../services/employeeLink.js'
@@ -6,45 +7,26 @@ import { publishChange } from '../services/activity.js'
 import { applyExpiry } from '../services/documentRules.js'
 
 export const getDocuments = async (req, res) => {
-  try {
-    const documents = await Document.find().sort({
-      createdAt: -1,
-    })
-
-    res.json({
-      success: true,
-      count: documents.length,
-      data: documents,
-    })
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    })
-  }
+  res.json({
+    success: true,
+    ...(await findPage(Document, {}, { createdAt: -1 }, req.query)),
+  })
 }
 
 export const getDocumentById = async (req, res) => {
-  try {
-    const document = await Document.findById(req.params.id)
+  const document = await Document.findById(req.params.id)
 
-    if (!document) {
-      return res.status(404).json({
-        success: false,
-        message: 'Document not found',
-      })
-    }
-
-    res.json({
-      success: true,
-      data: document,
-    })
-  } catch (error) {
-    res.status(500).json({
+  if (!document) {
+    return res.status(404).json({
       success: false,
-      message: error.message,
+      message: 'Document not found',
     })
   }
+
+  res.json({
+    success: true,
+    data: document,
+  })
 }
 
 export const createDocument = async (req, res) => {
@@ -94,28 +76,21 @@ export const updateDocument = async (req, res) => {
 }
 
 export const deleteDocument = async (req, res) => {
-  try {
-    const document = await Document.findByIdAndDelete(
-      req.params.id,
-    )
+  const document = await Document.findByIdAndDelete(
+    req.params.id,
+  )
 
-    if (!document) {
-      return res.status(404).json({
-        success: false,
-        message: 'Document not found',
-      })
-    }
-
-    publishChange('documents', 'deleted', document, null)
-
-    res.json({
-      success: true,
-      message: 'Document deleted successfully',
-    })
-  } catch (error) {
-    res.status(500).json({
+  if (!document) {
+    return res.status(404).json({
       success: false,
-      message: error.message,
+      message: 'Document not found',
     })
   }
+
+  publishChange('documents', 'deleted', document, null)
+
+  res.json({
+    success: true,
+    message: 'Document deleted successfully',
+  })
 }

@@ -9,7 +9,7 @@ import { timeAgo } from '../../utils/timeAgo'
 /*
  * Approvals inbox card for a document:
  *   document-expiry  expired or expiring within 30 days → renew it on the Documents page
- *   document-verify  uploaded, waiting for verification → Verify here
+ *   document-verify  details recorded, waiting for verification → Verify here
  */
 function DocumentApproval({ item, busy, onVerify }) {
   const { document } = item

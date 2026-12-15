@@ -56,6 +56,8 @@ function Onboarding() {
   const [assets, setAssets] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  // Shown inside the add / edit dialog, where the person is looking.
+  const [formError, setFormError] = useState('')
 
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('Open')
@@ -219,6 +221,7 @@ function Onboarding() {
   const closeModal = () => {
     if (saving) return
 
+    setFormError('')
     setShowModal(false)
     setEditingRecord(null)
     setForm(initialForm)
@@ -254,7 +257,7 @@ function Onboarding() {
 
     try {
       setSaving(true)
-      setError('')
+      setFormError('')
 
       if (editingRecord) {
         const updated = await updateOnboarding(editingRecord._id, form)
@@ -271,7 +274,7 @@ function Onboarding() {
       setEditingRecord(null)
       setForm(initialForm)
     } catch (err) {
-      setError(err.message || 'Failed to save onboarding record')
+      setFormError(err.message || 'Failed to save onboarding record')
       setSaving(false)
     }
   }
@@ -411,6 +414,11 @@ function Onboarding() {
       {showModal && (
         <Modal title={editingRecord ? 'Edit Onboarding' : 'Start Onboarding'} onClose={closeModal}>
           <form className="ui-form" onSubmit={handleSubmit}>
+            {formError && (
+              <div className="ui-alert ui-alert-error" role="alert">
+                {formError}
+              </div>
+            )}
             <div className="form-grid">
               <div className="form-group">
                 <label htmlFor="onboardingId">Onboarding ID</label>

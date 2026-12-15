@@ -12,9 +12,17 @@ const JOBS = [
   { name: 'document-expiry', run: () => checkDocumentExpiry(), report: (n) => `flagged ${n} expired / expiring document(s)` },
 ]
 
+/*
+ * Returns stop(), used on shutdown: clears the timer and waits for a
+ * run that is in progress, so the database is not closed under it.
+ */
 export function startScheduledJobs(intervalMs = 60 * 60 * 1000) {
+  let stopped = false
+  let running = Promise.resolve()
+
   const runAll = async () => {
     for (const job of JOBS) {
+      if (stopped) return
       try {
         const count = await job.run()
         if (count > 0) console.log(`[${job.name}] ${job.report(count)}`)
@@ -24,6 +32,16 @@ export function startScheduledJobs(intervalMs = 60 * 60 * 1000) {
     }
   }
 
-  runAll()
-  return setInterval(runAll, intervalMs)
+  const tick = () => {
+    running = running.then(runAll)
+  }
+
+  tick()
+  const timer = setInterval(tick, intervalMs)
+
+  return async function stop() {
+    stopped = true
+    clearInterval(timer)
+    await running
+  }
 }

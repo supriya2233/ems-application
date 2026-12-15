@@ -50,9 +50,14 @@ const cellText = (value, type) => {
 /* CSV keeps plain numbers (no ₹ or commas) so spreadsheets can add them up. */
 const csvValue = (value, type) => {
   if (value === null || value === undefined) return ''
-  if (type === 'money' || type === 'number' || type === 'percent') return String(value)
-  const text = type === 'date' ? formatDate(value) : String(value)
-  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
+  const isNumeric = type === 'money' || type === 'number' || type === 'percent'
+  if (isNumeric && Number.isFinite(Number(value))) return String(value)
+  let text = type === 'date' ? formatDate(value) : String(value)
+  // Text starting with = + - @ (or a tab / carriage return) would run as
+  // a formula in Excel or Sheets ("CSV injection"); a leading
+  // apostrophe makes the spreadsheet show it as plain text.
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
 }
 
 const downloadCsv = (report) => {

@@ -12,7 +12,6 @@
    still override them.
 ========================================================= */
 
-
 /* =========================================================
    BUTTONS
    .ui-button is the component. .primary-button,
@@ -79,14 +78,14 @@
   background: var(--color-primary-hover);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
-    0 4px 10px -2px rgba(0, 117, 222, 0.32);
-  transform: none;
+    0 4px 12px -2px rgba(10, 135, 84, 0.32);
+  transform: translateY(-0.5px);
 }
 
 .ui-button-primary:active,
 .primary-button:active {
   background: var(--color-primary-active);
-  transform: none;
+  transform: scale(0.985);
 }
 
 /* Secondary ------------------------------------------- */
@@ -98,24 +97,26 @@
   min-height: var(--button-height-secondary);
   padding: 6px 14px;
 
-  background: var(--color-primary-soft);
-  color: var(--color-on-primary-soft);
-  border-color: transparent;
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-border-input);
+  box-shadow: var(--shadow-level-2);
 }
 
 .ui-button-secondary:hover,
 .secondary-button:hover,
 .modal-actions > button:not([class]):hover,
 .form-actions > button:not([class]):hover {
-  background: var(--color-primary-soft-hover);
-  color: var(--color-on-primary-soft);
-  border-color: transparent;
+  background: var(--color-surface-subtle);
+  color: var(--color-primary);
+  border-color: var(--color-primary);
 }
 
 .ui-button-secondary:active,
 .secondary-button:active {
-  background: var(--color-primary-soft-active);
-  color: var(--color-on-primary-soft-active);
+  background: var(--color-primary-soft);
+  color: var(--color-on-primary-soft);
+  transform: scale(0.985);
 }
 
 /* Ghost ----------------------------------------------- */
@@ -184,7 +185,6 @@
   }
 }
 
-
 /* =========================================================
    BADGES — dot pill, colour from utils/statusTone.js
    Text stays dark for contrast; the colour lives in the dot
@@ -202,7 +202,7 @@
   padding: 2px 10px 2px 8px;
 
   background: var(--badge-bg);
-  color: var(--color-near-black);
+  color: var(--color-text);
   border-radius: var(--radius-pill);
 
   font-size: var(--font-size-caption);
@@ -241,7 +241,6 @@
   --badge-color: var(--color-error);
   --badge-bg: var(--color-error-soft);
 }
-
 
 /* =========================================================
    FORMS
@@ -338,12 +337,6 @@
   min-width: 0;
 }
 
-.form-row {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
-}
-
 .form-group-full,
 .form-full,
 .form-full-width {
@@ -400,11 +393,6 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.onboarding-detail-checklist {
-  margin-top: var(--space-4);
-  font-size: var(--font-size-body-sm);
-}
-
 /* Buttons row at the end of a form or dialog */
 .modal-actions,
 .form-actions {
@@ -424,7 +412,6 @@
   width: auto;
   min-width: 180px;
 }
-
 
 /* Value the server fills in (IDs, copied names) */
 .form-hint {
@@ -446,7 +433,6 @@
 
   font-size: var(--font-size-body-sm);
 }
-
 
 /* =========================================================
    EMPLOYEE PICKER (searchable select)
@@ -582,7 +568,6 @@
   font-size: var(--font-size-body-sm);
 }
 
-
 /* =========================================================
    ALERTS & LOADING
 ========================================================= */
@@ -640,7 +625,6 @@
   }
 }
 
-
 /* =========================================================
    CARDS
 ========================================================= */
@@ -656,11 +640,6 @@
 
 .ui-card + .ui-card {
   margin-top: var(--space-6);
-}
-
-.ui-card-accent {
-  background: var(--color-surface-accent);
-  border-color: transparent;
 }
 
 .ui-card-header {
@@ -739,7 +718,6 @@
   display: none;
 }
 
-
 /* =========================================================
    STAT CARD (components/common/StatCard.jsx)
 ========================================================= */
@@ -755,11 +733,16 @@
   border: var(--border-width-thin) solid var(--color-border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-level-2);
-  transition: box-shadow var(--duration-base) ease;
+  transition:
+    box-shadow var(--duration-base) var(--ease-out),
+    border-color var(--duration-base) var(--ease-out),
+    transform var(--duration-base) var(--ease-out);
 }
 
 .ui-stat-card:hover {
+  border-color: var(--color-border-strong);
   box-shadow: var(--shadow-level-5);
+  transform: translateY(-1px);
 }
 
 .ui-stat-top {
@@ -806,8 +789,8 @@
 }
 
 .ui-stat-icon.purple {
-  background: #f3efff;
-  color: #6d3fd6;
+  background: color-mix(in srgb, var(--color-accent-purple) 14%, transparent);
+  color: var(--color-accent-purple);
 }
 
 .ui-stat-icon.neutral {
@@ -818,9 +801,11 @@
 .ui-stat-value {
   margin-top: var(--space-2);
   color: var(--color-text);
+  font-family: var(--font-family-display);
+  font-variant-numeric: tabular-nums;
   font-size: var(--font-size-heading-sm);
   line-height: var(--line-height-heading-sm);
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-bold);
   letter-spacing: var(--letter-spacing-tight);
 }
 
@@ -835,7 +820,6 @@
   color: var(--color-text);
   font-weight: var(--font-weight-semibold);
 }
-
 
 /* =========================================================
    PAGE HEADER
@@ -855,15 +839,17 @@
   margin-bottom: var(--space-2);
 
   color: var(--color-primary);
-  font-size: var(--font-size-caption);
+  font-family: var(--font-family-mono);
+  font-size: 11px;
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
 .ui-page-header h1 {
   margin: 0;
   color: var(--color-text);
+  font-family: var(--font-family-display);
   font-size: var(--font-size-heading-sm);
   line-height: var(--line-height-heading-sm);
   font-weight: var(--font-weight-bold);
@@ -883,7 +869,6 @@
   flex-shrink: 0;
   gap: var(--space-2);
 }
-
 
 /* =========================================================
    SEARCH BAR & TOOLBARS
@@ -953,7 +938,6 @@
   margin-bottom: var(--space-4);
 }
 
-
 /* =========================================================
    TABLES
 ========================================================= */
@@ -970,10 +954,12 @@
   color: var(--color-text-secondary);
   border-bottom: var(--border-width-thin) solid var(--color-border);
 
-  font-size: var(--font-size-caption);
+  font-family: var(--font-family-mono);
+  font-size: 11px;
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-caption);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
   text-align: left;
   white-space: nowrap;
 }
@@ -1050,7 +1036,6 @@
   gap: var(--space-1);
 }
 
-
 /* =========================================================
    EMPTY STATE
 ========================================================= */
@@ -1100,7 +1085,6 @@
 .ui-empty-action {
   margin-top: var(--space-3);
 }
-
 
 /* =========================================================
    MODALS
@@ -1156,10 +1140,6 @@
   display: block;
   overflow-y: auto;
   padding: var(--space-6);
-}
-
-.employee-modal {
-  width: min(680px, 100%);
 }
 
 .ui-modal:focus {
@@ -1351,7 +1331,6 @@
   white-space: pre-wrap;
 }
 
-
 /* =========================================================
    TOASTS
 ========================================================= */
@@ -1440,7 +1419,6 @@
   }
 }
 
-
 /* =========================================================
    TABLET (< 1024px)
 ========================================================= */
@@ -1450,7 +1428,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-
 
 /* =========================================================
    MOBILE (< 640px) — 44px touch targets (§8)
@@ -1558,7 +1535,6 @@
   }
 }
 
-
 /* =========================================================
    REDUCED MOTION
 ========================================================= */
@@ -1578,7 +1554,6 @@
   }
 }
 
-
 /* =========================================================
    LINKS TO THE EMPLOYEE PROFILE (Employees page)
 ========================================================= */
@@ -1597,4 +1572,21 @@
   outline: var(--border-width-medium) solid var(--color-primary);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
+}
+
+/* =========================================================
+   Screen-reader-only text (table captions, "Loading…",
+   "Unread"). Hidden visually, still read aloud.
+========================================================= */
+.visually-hidden:not(:focus):not(:active) {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
 }

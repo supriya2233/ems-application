@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useId, useMemo, useState } from 'react'
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-react'
 
 import Button from './Button'
@@ -45,37 +45,57 @@ function FeedbackProvider({ children }) {
     [showToast]
   )
 
-  /* ---------------- Confirm dialog ---------------- */
+  /* ---------------- Confirm / prompt dialogs ---------------- */
 
-  const [dialog, setDialog] = useState(null)
-  const resolverRef = useRef(null)
+  // A queue, so two confirm() calls at once each get their own answer
+  // (the second waits until the first is closed) instead of the first
+  // Promise being left unresolved.
+  const [queue, setQueue] = useState([])
+  const dialog = queue[0] || null
+  const [inputValue, setInputValue] = useState('')
+  const inputId = useId()
 
-  // confirm({...}) returns a Promise that resolves to true
-  // (confirmed) or false (cancelled / closed).
-  const confirm = useCallback(
-    (options) =>
+  const enqueue = useCallback(
+    (options, kind) =>
       new Promise((resolve) => {
-        resolverRef.current = resolve
-
-        setDialog({
-          title: 'Are you sure?',
-          message: '',
-          confirmLabel: 'Confirm',
-          cancelLabel: 'Cancel',
-          tone: 'primary',
-          ...options,
-        })
+        setQueue((current) => [
+          ...current,
+          {
+            kind,
+            resolve,
+            title: 'Are you sure?',
+            message: '',
+            confirmLabel: 'Confirm',
+            cancelLabel: 'Cancel',
+            tone: 'primary',
+            ...options,
+          },
+        ])
       }),
     []
   )
 
-  const closeDialog = (result) => {
-    resolverRef.current?.(result)
-    resolverRef.current = null
-    setDialog(null)
+  // confirm({...}) → Promise<boolean>
+  const confirm = useCallback((options) => enqueue(options, 'confirm'), [enqueue])
+
+  // prompt({..., inputLabel, placeholder, required}) → Promise<string | null>
+  // (null when cancelled). Used e.g. for a rejection reason.
+  const prompt = useCallback((options) => enqueue(options, 'prompt'), [enqueue])
+
+  const closeDialog = (confirmed) => {
+    if (!dialog) return
+    if (dialog.kind === 'prompt') {
+      dialog.resolve(confirmed ? inputValue.trim() : null)
+    } else {
+      dialog.resolve(confirmed)
+    }
+    setInputValue('')
+    setQueue((current) => current.slice(1))
   }
 
-  const value = useMemo(() => ({ toast, confirm }), [toast, confirm])
+  const promptMissing = dialog?.kind === 'prompt' && dialog.required && !inputValue.trim()
+
+  const value = useMemo(() => ({ toast, confirm, prompt }), [toast, confirm, prompt])
 
   return (
     <FeedbackContext.Provider value={value}>
@@ -83,6 +103,7 @@ function FeedbackProvider({ children }) {
 
       {dialog && (
         <Modal
+          key={queue.length + dialog.title}
           title={dialog.title}
           onClose={() => closeDialog(false)}
           size="sm"
@@ -92,7 +113,7 @@ function FeedbackProvider({ children }) {
               <Button
                 variant="secondary"
                 onClick={() => closeDialog(false)}
-                data-autofocus
+                data-autofocus={dialog.kind === 'prompt' ? undefined : true}
               >
                 {dialog.cancelLabel}
               </Button>
@@ -100,6 +121,7 @@ function FeedbackProvider({ children }) {
               <Button
                 variant={dialog.tone === 'danger' ? 'danger' : 'primary'}
                 onClick={() => closeDialog(true)}
+                disabled={promptMissing}
               >
                 {dialog.confirmLabel}
               </Button>
@@ -107,6 +129,24 @@ function FeedbackProvider({ children }) {
           }
         >
           {dialog.message && <p className="ui-confirm-message">{dialog.message}</p>}
+          {dialog.kind === 'prompt' && (
+            <div className="form-group">
+              <label htmlFor={inputId}>
+                {dialog.inputLabel || 'Reason'}
+                {!dialog.required && <span className="form-optional"> (optional)</span>}
+              </label>
+              <textarea
+                id={inputId}
+                rows={3}
+                value={inputValue}
+                placeholder={dialog.placeholder || ''}
+                onChange={(event) => setInputValue(event.target.value)}
+                required={dialog.required}
+                maxLength={500}
+                data-autofocus
+              />
+            </div>
+          )}
         </Modal>
       )}
 

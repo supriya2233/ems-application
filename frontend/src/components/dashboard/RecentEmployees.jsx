@@ -1,7 +1,5 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { getEmployees } from '../../services/employeeService'
 import { getAvatarColor, getInitials } from '../../utils/avatar'
 
 const ROWS_TO_SHOW = 5
@@ -18,41 +16,13 @@ const formatJoined = (date) =>
       })
     : '—'
 
-function RecentEmployees({ refreshKey = 0 }) {
-  const [employees, setEmployees] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    const loadEmployees = async () => {
-      try {
-        // `loading` starts as true; live refreshes update quietly.
-        setError('')
-
-        const data = await getEmployees()
-
-        // Show the most recently created employees first.
-        const recentEmployees = [...data]
-          .sort(
-            (a, b) =>
-              new Date(b.createdAt || 0) -
-              new Date(a.createdAt || 0)
-          )
-          .slice(0, ROWS_TO_SHOW)
-
-        setEmployees(recentEmployees)
-      } catch (error) {
-        setError(
-          error.message ||
-            'Failed to load recent employees'
-        )
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    loadEmployees()
-  }, [refreshKey])
+/*
+ * The newest employees. The list comes with the dashboard data
+ * (GET /api/dashboard → recentEmployees, newest first), so this
+ * widget does not download the whole employee collection.
+ */
+function RecentEmployees({ employees: list, loading = false, error = '' }) {
+  const employees = (list || []).slice(0, ROWS_TO_SHOW)
 
   return (
     <section
