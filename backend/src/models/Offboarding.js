@@ -51,6 +51,10 @@ const offboardingSchema = new mongoose.Schema(
   { timestamps: true },
 )
 
+// Indexes for the fields lists are filtered and sorted by.
+offboardingSchema.index({ employeeId: 1 })
+offboardingSchema.index({ status: 1, lastWorkingDay: 1 })
+
 const Offboarding = mongoose.model('Offboarding', offboardingSchema)
 
 export default Offboarding

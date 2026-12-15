@@ -1,53 +1,40 @@
 import Payroll from '../models/Payroll.js'
+import { findPage } from '../services/pagination.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { getLink, linkEmployee } from '../services/employeeLink.js'
 import { publishChange } from '../services/activity.js'
 import { generatePayroll, getPayrollMonths, previewPayroll, recalculatePayroll } from '../services/payrollService.js'
 
 export const getPayroll = async (req, res) => {
-  try {
-    const {
-      month,
-      employeeId,
-      department,
-      status,
-    } = req.query
+  const {
+    month,
+    employeeId,
+    department,
+    status,
+  } = req.query
 
-    const filter = {}
+  const filter = {}
 
-    if (month) {
-      filter.month = month
-    }
-
-    if (employeeId) {
-      filter.employeeId = employeeId
-    }
-
-    if (department) {
-      filter.department = department
-    }
-
-    if (status) {
-      filter.status = status
-    }
-
-    const payroll = await Payroll.find(filter)
-      .sort({
-        createdAt: -1,
-      })
-
-    res.json({
-      success: true,
-      count: payroll.length,
-      data: payroll,
-    })
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch payroll',
-      error: error.message,
-    })
+  if (month) {
+    filter.month = month
   }
+
+  if (employeeId) {
+    filter.employeeId = employeeId
+  }
+
+  if (department) {
+    filter.department = department
+  }
+
+  if (status) {
+    filter.status = status
+  }
+
+  res.json({
+    success: true,
+    ...(await findPage(Payroll, filter, { createdAt: -1 }, req.query)),
+  })
 }
 
 
@@ -55,62 +42,53 @@ export const getPayrollSummary = async (
   req,
   res,
 ) => {
-  try {
-    const { month } = req.query
+  const { month } = req.query
 
-    const filter = {}
+  const filter = {}
 
-    if (month) {
-      filter.month = month
-    }
+  if (month) {
+    filter.month = month
+  }
 
-    const payroll = await Payroll.find(
-      filter,
+  const payroll = await Payroll.find(
+    filter,
+  )
+
+  const totalPayroll =
+    payroll.reduce(
+      (sum, item) =>
+        sum + Number(item.net || 0),
+      0,
     )
 
-    const totalPayroll =
-      payroll.reduce(
-        (sum, item) =>
-          sum + Number(item.net || 0),
-        0,
-      )
+  const grossSalary =
+    payroll.reduce(
+      (sum, item) =>
+        sum +
+        Number(item.basic || 0) +
+        Number(item.allowances || 0),
+      0,
+    )
 
-    const grossSalary =
-      payroll.reduce(
-        (sum, item) =>
-          sum +
-          Number(item.basic || 0) +
-          Number(item.allowances || 0),
-        0,
-      )
+  const deductions =
+    payroll.reduce(
+      (sum, item) =>
+        sum +
+        Number(item.deductions || 0),
+      0,
+    )
 
-    const deductions =
-      payroll.reduce(
-        (sum, item) =>
-          sum +
-          Number(item.deductions || 0),
-        0,
-      )
+  const netPayroll = totalPayroll
 
-    const netPayroll = totalPayroll
-
-    res.json({
-      success: true,
-      data: {
-        totalPayroll,
-        grossSalary,
-        deductions,
-        netPayroll,
-      },
-    })
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message:
-        'Failed to calculate payroll summary',
-      error: error.message,
-    })
-  }
+  res.json({
+    success: true,
+    data: {
+      totalPayroll,
+      grossSalary,
+      deductions,
+      netPayroll,
+    },
+  })
 }
 
 
@@ -144,14 +122,23 @@ export const updatePayroll = async (req, res) => {
 
   const before = await Payroll.findById(req.params.id).lean()
 
-  const payroll = await Payroll.findByIdAndUpdate(
-    req.params.id,
+  if (!before) {
+    throw new AppError(404, 'Payroll record not found')
+  }
+  if (before.status === 'Processed') {
+    throw new AppError(409, 'This payroll is already processed, so it can’t change')
+  }
+
+  // Filter on the status too, so a record processed between the read
+  // above and this write is not edited.
+  const payroll = await Payroll.findOneAndUpdate(
+    { _id: req.params.id, status: { $ne: 'Processed' } },
     body,
     { returnDocument: 'after', runValidators: true },
   )
 
   if (!payroll) {
-    throw new AppError(404, 'Payroll record not found')
+    throw new AppError(409, 'This payroll is already processed, so it can’t change')
   }
 
   payroll.net = calculateNet(payroll)
@@ -170,34 +157,28 @@ export const deletePayroll = async (
   req,
   res,
 ) => {
-  try {
-    const payroll =
-      await Payroll.findByIdAndDelete(
-        req.params.id,
-      )
+  const existing = await Payroll.findById(req.params.id).lean()
 
-    if (!payroll) {
-      return res.status(404).json({
-        success: false,
-        message: 'Payroll record not found',
-      })
-    }
-
-    publishChange('payroll', 'deleted', payroll, null)
-
-    res.json({
-      success: true,
-      message:
-        'Payroll record deleted successfully',
-    })
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message:
-        'Failed to delete payroll record',
-      error: error.message,
-    })
+  if (!existing) {
+    throw new AppError(404, 'Payroll record not found')
   }
+  if (existing.status === 'Processed') {
+    throw new AppError(409, 'Processed payroll is part of the pay history and can’t be deleted')
+  }
+
+  const payroll = await Payroll.findOneAndDelete({ _id: req.params.id, status: { $ne: 'Processed' } })
+
+  if (!payroll) {
+    throw new AppError(409, 'Processed payroll is part of the pay history and can’t be deleted')
+  }
+
+  publishChange('payroll', 'deleted', payroll, null)
+
+  res.json({
+    success: true,
+    message:
+      'Payroll record deleted successfully',
+  })
 }
 
 /* GET /api/payroll/months → ["December 2026", "November 2026", …] */

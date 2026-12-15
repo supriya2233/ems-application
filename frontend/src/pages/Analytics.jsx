@@ -29,6 +29,16 @@ const people = (count) => `${count} ${count === 1 ? 'person' : 'people'}`
 /* Gives a list of {name, count} a fixed colour per position. */
 const withColors = (items) => items.map((item, index) => ({ ...item, color: seriesColor(index) }))
 
+// Table view for a parts-of-a-whole chart: each row with its % share.
+const withShare = (items) => {
+  const total = items.reduce((sum, item) => sum + item.count, 0)
+  return items.map((item) => ({
+    ...item,
+    key: item.name,
+    share: `${total ? Math.round((item.count / total) * 100) : 0}%`,
+  }))
+}
+
 function Analytics() {
   const [months, setMonths] = useState(6)
   const [data, setData] = useState(null)
@@ -226,6 +236,14 @@ function AnalyticsBody({ data, months, busy }) {
           title="Employment type"
           description="The mix of contracts across current staff."
           empty={employmentTypes.some((row) => row.count) ? null : 'No employees yet.'}
+          table={{
+            columns: [
+              { key: 'name', label: 'Employment type' },
+              { key: 'count', label: 'People', align: 'right' },
+              { key: 'share', label: 'Share', align: 'right' },
+            ],
+            rows: withShare(employmentTypes),
+          }}
         >
           <SegmentBar items={withColors(employmentTypes)} />
         </ChartCard>
@@ -271,6 +289,14 @@ function AnalyticsBody({ data, months, busy }) {
               <EmptyChart text="No attendance marked in this period yet." link="/attendance" linkText="Mark attendance" />
             )
           }
+          table={{
+            columns: [
+              { key: 'name', label: 'Status' },
+              { key: 'count', label: 'Days', align: 'right' },
+              { key: 'share', label: 'Share', align: 'right' },
+            ],
+            rows: withShare(attendance.byStatus),
+          }}
         >
           <SegmentBar items={attendanceItems} />
         </ChartCard>

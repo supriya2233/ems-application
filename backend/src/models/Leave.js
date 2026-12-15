@@ -65,6 +65,14 @@ const leaveSchema = new mongoose.Schema(
       ],
       default: 'Pending',
     },
+
+    // Why it was rejected / cancelled (from the Approvals inbox).
+    decisionNote: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: '',
+    },
   },
   {
     timestamps: true,

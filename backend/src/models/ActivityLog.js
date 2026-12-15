@@ -20,6 +20,11 @@ const activityLogSchema = new mongoose.Schema(
   { versionKey: false },
 )
 
+// Indexes for the fields lists are filtered and sorted by.
+activityLogSchema.index({ at: -1, _id: -1 })
+activityLogSchema.index({ module: 1, at: -1 })
+activityLogSchema.index({ employeeId: 1, at: -1 })
+
 const ActivityLog = mongoose.model('ActivityLog', activityLogSchema)
 
 export default ActivityLog

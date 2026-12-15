@@ -501,7 +501,6 @@
   }
 }
 
-
 /* =========================================================
    CHIPS (category filters)
 ========================================================= */
@@ -566,7 +565,6 @@
   background: rgba(255, 255, 255, 0.18);
   color: var(--color-white);
 }
-
 
 /* =========================================================
    ANNOUNCEMENTS
@@ -820,7 +818,6 @@
   }
 }
 
-
 /* =========================================================
    REPORTS
 ========================================================= */
@@ -907,7 +904,7 @@
 
 .report-link[aria-current="true"] .report-link-icon {
   background: var(--gradient-brand);
-  color: var(--color-white);
+  color: var(--color-on-primary);
 }
 
 .report-link strong {
@@ -1023,7 +1020,6 @@
   border-top: var(--border-width-thin) solid var(--color-border-input);
   font-weight: var(--font-weight-semibold);
 }
-
 
 /* =========================================================
    HELP
@@ -1341,7 +1337,6 @@
   line-height: var(--line-height-caption);
 }
 
-
 /* ---------- Responsive ---------- */
 
 @media (max-width: 1279px) {
@@ -1409,15 +1404,12 @@
   }
 }
 
-
 /* =========================================================
    PRINT: the Reports page prints just the report
 ========================================================= */
 
 @media print {
-  .sidebar,
-  .sidebar-overlay,
-  .header,
+  .app-topnav,
   .reports-page .ui-page-header,
   .report-catalog,
   .report-actions,
@@ -1477,4 +1469,11 @@
     font-size: 24px;
     line-height: 30px;
   }
+}
+
+/* Charts can be focused to read values with the arrow keys. */
+.chart:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
 }

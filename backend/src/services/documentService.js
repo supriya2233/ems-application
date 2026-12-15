@@ -24,8 +24,13 @@ export async function checkDocumentExpiry(today = startOfToday()) {
 
   const expired = await Document.find({ expiryDate: { $lt: todayStart }, status: { $ne: 'Expired' } }).lean()
 
+  // One write for all of them instead of one per document.
+  if (expired.length) {
+    await Document.updateMany({ _id: { $in: expired.map((doc) => doc._id) }, status: { $ne: 'Expired' } }, { status: 'Expired' })
+  }
+
   for (const before of expired) {
-    const after = await Document.findByIdAndUpdate(before._id, { status: 'Expired' }, { returnDocument: 'after' }).lean()
+    const after = { ...before, status: 'Expired' }
     publishChange('documents', 'updated', before, after, { actor: 'System', notify: false })
 
     publish({
@@ -39,7 +44,7 @@ export async function checkDocumentExpiry(today = startOfToday()) {
       link: '/approvals',
       notify: {
         title: 'Document expired',
-        message: `${after.employeeName}’s ${after.documentType} “${after.documentName}” expired on ${formatDay(after.expiryDate)}. Upload a renewed copy.`,
+        message: `${after.employeeName}’s ${after.documentType} “${after.documentName}” expired on ${formatDay(after.expiryDate)}. Add the renewed document’s details and link.`,
         tone: 'warning',
       },
     })
@@ -52,9 +57,15 @@ export async function checkDocumentExpiry(today = startOfToday()) {
     expiryReminderSentAt: null,
   }).lean()
 
+  if (expiring.length) {
+    await Document.updateMany(
+      { _id: { $in: expiring.map((doc) => doc._id) }, expiryReminderSentAt: null },
+      { expiryReminderSentAt: new Date() },
+    )
+  }
+
   for (const document of expiring) {
     const { daysLeft } = expiryState(document, today)
-    await Document.updateOne({ _id: document._id }, { expiryReminderSentAt: new Date() })
 
     publish({
       actor: 'System',

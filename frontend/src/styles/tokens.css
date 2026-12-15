@@ -1,19 +1,10 @@
 /* =========================================================
-   DESIGN TOKENS — EMS design system v2
-
-   Source of truth: docs/design-system.md (section noted in
-   brackets). v2 keeps the v1 token names, so every stylesheet
-   picks up the new values; it adds a page canvas, a larger card
-   radius, a brand gradient, status text colours and a focus ring.
-
-   New CSS should use these tokens directly. Older rules in
-   index.css use legacy names (--primary, --text, ...) which are
-   aliased to these tokens at the top of index.css.
+   DESIGN TOKENS — EMS Editorial & Architectural System
+   Inspired by precision engineering specs: warm alabaster
+   drafting paper, deep carbon ink, hairline rules, Space
+   Grotesk display type, and Signal Emerald functional accents.
 ========================================================= */
 
-/* Inter, self-hosted (SIL Open Font License, see
-   /fonts/Inter-LICENSE.txt). Latin subset; other characters such
-   as ₹ fall back to the system font automatically. */
 @font-face {
   font-family: 'Inter';
   font-style: normal;
@@ -27,131 +18,128 @@
 
 :root {
   /* -------------------------------------------------------
-     COLOUR — brand & interactive  [§2 Brand]
+     COLOUR — brand & interactive
+     Signal Emerald + Deep Carbon editorial contrast
   ------------------------------------------------------- */
-  --color-primary: #0075de;
-  --color-primary-hover: #0068c5;   /* darker on hover: stays AA on white */
-  --color-primary-active: #00569f;
+  --color-primary: #0d7a52;
+  --color-primary-hover: #0a6342;
+  --color-primary-active: #074d33;
   --color-on-primary: #ffffff;
 
-  --color-primary-soft: #ebf4ff;           /* secondary button, selected rows */
-  --color-primary-soft-hover: #dcebfe;
-  --color-primary-soft-active: #c9e1fd;
-  --color-on-primary-soft: #0058a8;
-  --color-on-primary-soft-active: #003f7f;
+  --color-primary-soft: #e8f5ef;
+  --color-primary-soft-hover: #d4ece1;
+  --color-primary-soft-active: #bce0cf;
+  --color-on-primary-soft: #09593b;
+  --color-on-primary-soft-active: #06402a;
 
-  /* The one decorative flourish: brand mark, dashboard welcome,
-     active-nav marker. Never behind body text. */
-  --gradient-brand: linear-gradient(135deg, #0075de 0%, #5a63ea 55%, #9849e8 100%);
-  --gradient-brand-soft: linear-gradient(135deg, #eef5ff 0%, #f1f0ff 55%, #f7efff 100%);
-
-  /* -------------------------------------------------------
-     COLOUR — accents  [§2 Accents]
-     For identity (departments, avatars, chart series), never
-     for status.
-  ------------------------------------------------------- */
-  --color-accent-teal: #0f9488;
-  --color-accent-purple: #8b5cf6;
-  --color-accent-orange: #f97316;
-  --color-accent-sky: #38bdf8;
-  --color-accent-deep-blue: #3538cd;
-  --color-accent-dark-blue: #0058a8;
+  /* Refined editorial gradient: emerald -> teal */
+  --gradient-brand: linear-gradient(135deg, #0d7a52 0%, #0d9488 100%);
+  --gradient-brand-soft: linear-gradient(135deg, #eef8f3 0%, #edf6f5 55%, #f5f5f2 100%);
 
   /* -------------------------------------------------------
-     COLOUR — neutral scale (cool slate)  [§2 Neutrals]
+     COLOUR — accents (identity, departments, chart series)
   ------------------------------------------------------- */
-  --color-black: #0b1220;
-  --color-near-black: #1d2939;
-  --color-dark-gray: #475467;
-  --color-medium-gray: #98a2b3;
-  --color-light-gray: #f2f4f7;
-  --color-off-white: #f9fafb;
+  --color-accent-teal: #0d9488;
+  --color-accent-purple: #6d28d9;
+  --color-accent-orange: #ea580c;
+  --color-accent-sky: #0284c7;
+  --color-accent-deep-blue: #1e3a8a;
+  --color-accent-dark-blue: #065f3b;
+
+  /* -------------------------------------------------------
+     COLOUR — neutral scale (warm architectural graphite)
+  ------------------------------------------------------- */
+  --color-black: #090a0c;
+  --color-near-black: #16181d;
+  --color-dark-gray: #4b4f58;
+  --color-medium-gray: #7c8089;
+  --color-light-gray: #ebe9e3;
+  --color-off-white: #f8f7f4;
   --color-white: #ffffff;
 
   /* -------------------------------------------------------
-     COLOUR — surfaces, text & borders  [§2 Surfaces]
-     Canvas (page) → surface (cards) → subtle/muted (insets).
+     COLOUR — surfaces, text & hairline borders
   ------------------------------------------------------- */
-  --color-canvas: #f5f7fa;
-  --color-surface: var(--color-white);
-  --color-surface-subtle: var(--color-off-white);
-  --color-surface-muted: var(--color-light-gray);
-  --color-surface-accent: #f2f8ff;
+  --color-canvas: #f5f5f2;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f9f9f7;
+  --color-surface-muted: #ecebe6;
+  --color-surface-accent: #eef8f3;
 
-  --color-text: #101828;                    /* 17.8:1 on white */
-  --color-text-soft: var(--color-near-black);
-  --color-text-secondary: var(--color-dark-gray);   /* 7.6:1 on white, 7.0:1 on canvas */
-  --color-text-placeholder: var(--color-medium-gray);
-  --color-text-disabled: rgba(16, 24, 40, 0.38);
+  --color-text: #0e0f11;
+  --color-text-soft: #1e2025;
+  --color-text-secondary: #52555d;
+  --color-text-placeholder: #8a8e96;
+  --color-text-disabled: rgba(14, 15, 17, 0.36);
 
-  --color-border: #e8ecf1;          /* cards, dividers */
-  --color-border-input: #d3d9e1;    /* form fields */
-  --color-border-strong: #c2cad5;   /* hover on fields */
+  --color-border: #e2e0d8;
+  --color-border-input: #cfccc2;
+  --color-border-strong: #aba79c;
 
-  --color-hover: rgba(16, 24, 40, 0.045);
-  --color-pressed: rgba(16, 24, 40, 0.08);
-  --color-disabled-bg: #eef1f5;
-  --color-overlay: rgba(16, 24, 40, 0.42);   /* modal backdrop */
+  --color-hover: rgba(14, 15, 17, 0.04);
+  --color-pressed: rgba(14, 15, 17, 0.075);
+  --color-disabled-bg: #eceae4;
+  --color-overlay: rgba(9, 10, 12, 0.52);
 
-  --focus-ring: 0 0 0 3px rgba(0, 117, 222, 0.28);
+  --focus-ring: 0 0 0 3px rgba(10, 135, 84, 0.24);
 
   /* -------------------------------------------------------
-     COLOUR — semantic status  [§2 Status]
-     Base colours are for dots, icons, bars and tints; the
-     "-text" colours pass AA as small text on white and on
-     their own "-soft" tint.
+     COLOUR — semantic status
   ------------------------------------------------------- */
-  --color-success: #16a34a;
-  --color-warning: #f59e0b;
-  --color-error: #e5484d;
+  --color-success: #0a8754;
+  --color-warning: #d97706;
+  --color-error: #dc2626;
 
-  --color-success-text: #15803d;
-  --color-warning-text: #b45309;
-  --color-error-text: #c32a2f;
+  --color-success-text: #065f3b;
+  --color-warning-text: #92400e;
+  --color-error-text: #b91c1c;
 
-  --color-success-soft: #ecfdf3;
-  --color-warning-soft: #fffaeb;
-  --color-error-soft: #fef1f1;
+  --color-success-soft: #e6f5ee;
+  --color-warning-soft: #fef3c7;
+  --color-error-soft: #fee2e2;
 
   /* -------------------------------------------------------
-     TYPOGRAPHY  [§3]
+     TYPOGRAPHY — Space Grotesk + Inter + JetBrains Mono
   ------------------------------------------------------- */
+  --font-family-display: 'Space Grotesk', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-family-base: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     'Helvetica Neue', sans-serif;
   --font-family-secondary: 'Inter', system-ui, sans-serif;
+  --font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    monospace;
 
   --font-weight-regular: 400;
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
-  --font-weight-bold: 650;   /* Inter is variable: a touch lighter than 700 */
+  --font-weight-bold: 700;
 
-  --letter-spacing-tight: -0.022em;   /* headings ≥ 22px */
-  --letter-spacing-snug: -0.011em;    /* 15–20px */
+  --letter-spacing-tight: -0.028em;
+  --letter-spacing-snug: -0.015em;
 
   --font-size-display-xl: 56px;
   --font-size-display-lg: 44px;
   --font-size-heading-lg: 36px;
   --font-size-heading-md: 30px;
-  --font-size-heading-sm: 28px;   /* page titles */
+  --font-size-heading-sm: 26px;
   --font-size-subheading: 20px;
-  --font-size-heading-xs: 17px;   /* section and card titles */
+  --font-size-heading-xs: 16px;
   --font-size-body: 15px;
   --font-size-body-sm: 14px;
   --font-size-caption: 12px;
 
-  --line-height-display-xl: 64px;
-  --line-height-display-lg: 52px;
-  --line-height-heading-lg: 44px;
-  --line-height-heading-md: 38px;
-  --line-height-heading-sm: 36px;
-  --line-height-subheading: 28px;
-  --line-height-heading-xs: 24px;
+  --line-height-display-xl: 62px;
+  --line-height-display-lg: 50px;
+  --line-height-heading-lg: 42px;
+  --line-height-heading-md: 36px;
+  --line-height-heading-sm: 32px;
+  --line-height-subheading: 26px;
+  --line-height-heading-xs: 22px;
   --line-height-body: 24px;
   --line-height-body-sm: 20px;
   --line-height-caption: 16px;
 
   /* -------------------------------------------------------
-     SPACING  [§5 — base unit 4px]
+     SPACING (4px base unit)
   ------------------------------------------------------- */
   --space-1: 4px;
   --space-2: 8px;
@@ -169,15 +157,15 @@
   --space-31: 124px;
 
   /* -------------------------------------------------------
-     RADIUS  [§5]
+     RADIUS — crisp architectural geometry
   ------------------------------------------------------- */
   --radius-none: 0;
-  --radius-sm: 6px;        /* chips, icon buttons */
-  --radius-input: 8px;     /* fields */
-  --radius-md: 10px;       /* buttons, inner cards, menus */
-  --radius-lg: 14px;       /* page cards and panels */
-  --radius-xl: 20px;       /* hero banners */
-  --radius-top: 14px 14px 0 0;
+  --radius-sm: 4px;
+  --radius-input: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 12px;
+  --radius-top: 10px 10px 0 0;
   --radius-pill: 9999px;
   --radius-round: 100%;
 
@@ -185,30 +173,28 @@
   --border-width-medium: 2px;
 
   /* -------------------------------------------------------
-     ELEVATION  [§6]
-     1 = flat · 2 = resting card · 3 = raised/menus
-     4 = modal · 5 = hovered card
+     ELEVATION — flat hairline-first, subtle lift on hover
   ------------------------------------------------------- */
-  --shadow-level-2: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.03);
+  --shadow-level-2: 0 1px 2px rgba(14, 15, 17, 0.03);
   --shadow-level-3:
-    0 12px 24px -6px rgba(16, 24, 40, 0.1),
-    0 4px 8px -4px rgba(16, 24, 40, 0.05);
+    0 10px 24px -6px rgba(14, 15, 17, 0.08),
+    0 2px 6px -2px rgba(14, 15, 17, 0.04);
   --shadow-level-4:
-    0 24px 48px -12px rgba(16, 24, 40, 0.22),
-    0 8px 16px -8px rgba(16, 24, 40, 0.08);
+    0 24px 48px -12px rgba(14, 15, 17, 0.18),
+    0 8px 16px -8px rgba(14, 15, 17, 0.08);
   --shadow-level-5:
-    0 8px 20px -6px rgba(16, 24, 40, 0.1),
-    0 2px 6px -2px rgba(16, 24, 40, 0.05);
+    0 8px 20px -6px rgba(14, 15, 17, 0.08),
+    0 2px 6px -2px rgba(14, 15, 17, 0.04);
 
   /* -------------------------------------------------------
-     MOTION  [§6]
+     MOTION
   ------------------------------------------------------- */
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --duration-fast: 120ms;
-  --duration-base: 180ms;
+  --duration-fast: 140ms;
+  --duration-base: 220ms;
 
   /* -------------------------------------------------------
-     Z-INDEX  [§6]
+     Z-INDEX
   ------------------------------------------------------- */
   --z-base: 1;
   --z-elevated: 2;
@@ -220,21 +206,79 @@
   --z-modal: 1000;
 
   /* -------------------------------------------------------
-     COMPONENT SIZES  [§4, §8]
+     COMPONENT SIZES
   ------------------------------------------------------- */
   --button-height: 38px;
   --button-height-secondary: 36px;
   --button-height-compact: 32px;
-  --input-height: 38px;          /* desktop */
-  --touch-target-min: 44px;      /* mobile buttons, inputs, links */
+  --input-height: 38px;
+  --header-height: 100px;
+  --touch-target-min: 44px;
   --card-padding: 20px;
   --container-max-width: 1440px;
+}
 
-  /* -------------------------------------------------------
-     BREAKPOINTS  [§8] — reference only (not usable in @media):
-       Mobile   < 640px   @media (max-width: 639px)
-       Tablet   640–1023  @media (max-width: 1023px)
-       Laptop   1024–1279 hover rail
-       Desktop  ≥ 1280    pinned sidebar   @media (min-width: 1280px)
-  ------------------------------------------------------- */
+/* =========================================================
+   DARK THEME OVERRIDES ([data-theme="dark"])
+   Obsidian Studio & Phosphor Mint
+========================================================= */
+[data-theme="dark"] {
+  --color-primary: #059669;
+  --color-primary-hover: #10b981;
+  --color-primary-active: #047857;
+  --color-on-primary: #ffffff;
+
+  --color-primary-soft: rgba(16, 185, 129, 0.14);
+  --color-primary-soft-hover: rgba(16, 185, 129, 0.22);
+  --color-primary-soft-active: rgba(16, 185, 129, 0.3);
+  --color-on-primary-soft: #6ee7b7;
+  --color-on-primary-soft-active: #a7f3d0;
+
+  --gradient-brand: linear-gradient(135deg, #10b981 0%, #14b8a6 55%, #0ea5e9 100%);
+  --gradient-brand-soft: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(20, 184, 166, 0.1) 55%, rgba(17, 19, 23, 0.9) 100%);
+
+  --color-accent-purple: #a78bfa;
+
+  --color-light-gray: #1b1e25;
+  --color-off-white: #14161b;
+  --color-white: #111317;
+  /* Strong text (form labels, headings) and inverted tooltips flip too;
+     text on coloured fills (badges, avatars) uses --color-on-primary. */
+  --color-near-black: #f3f4f6;
+
+  --color-canvas: #090a0c;
+  --color-surface: #111317;
+  --color-surface-subtle: #16191f;
+  --color-surface-muted: #1e222a;
+  --color-surface-accent: rgba(16, 185, 129, 0.1);
+
+  --color-text: #f3f4f6;
+  --color-text-soft: #e5e7eb;
+  --color-text-secondary: #9ca3af;
+  --color-text-placeholder: #6b7280;
+  --color-text-disabled: rgba(243, 244, 246, 0.38);
+
+  --color-border: #232730;
+  --color-border-input: #2f3440;
+  --color-border-strong: #434a59;
+
+  --color-hover: rgba(255, 255, 255, 0.055);
+  --color-pressed: rgba(255, 255, 255, 0.09);
+  --color-disabled-bg: #1b1e25;
+  --color-overlay: rgba(4, 5, 7, 0.76);
+
+  --focus-ring: 0 0 0 3px rgba(16, 185, 129, 0.32);
+
+  --color-success-text: #34d399;
+  --color-warning-text: #fbbf24;
+  --color-error-text: #f87171;
+
+  --color-success-soft: rgba(16, 185, 129, 0.16);
+  --color-warning-soft: rgba(245, 158, 11, 0.16);
+  --color-error-soft: rgba(239, 68, 68, 0.16);
+
+  --shadow-level-2: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-level-3: 0 12px 24px -6px rgba(0, 0, 0, 0.5), 0 4px 8px -4px rgba(0, 0, 0, 0.35);
+  --shadow-level-4: 0 24px 48px -12px rgba(0, 0, 0, 0.65), 0 8px 16px -8px rgba(0, 0, 0, 0.45);
+  --shadow-level-5: 0 8px 20px -6px rgba(0, 0, 0, 0.5), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
 }

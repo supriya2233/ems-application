@@ -94,7 +94,21 @@ function Settings() {
       holidays: current.holidays.filter((holiday) => holiday.date !== date),
     }))
 
-  const handleSave = async () => {
+  // Saving goes through the <form>'s submit, so the browser checks
+  // min / max / step on the allowance boxes first.
+  const handleSave = async (event) => {
+    event?.preventDefault()
+
+    if (form.workingDays.length === 0) {
+      setError('Choose at least one working day before saving.')
+      return
+    }
+
+    const formElement = document.getElementById('settings-form')
+    if (formElement && !formElement.reportValidity()) {
+      return
+    }
+
     try {
       setSaving(true)
       setError('')
@@ -135,7 +149,12 @@ function Settings() {
         title="Settings"
         description="Leave rules for the whole company. New requests use these immediately."
         action={
-          <Button onClick={handleSave} loading={saving} disabled={!isDirty || saving}>
+          <Button
+            type="submit"
+            form="settings-form"
+            loading={saving}
+            disabled={!isDirty || saving || form.workingDays.length === 0}
+          >
             {isDirty ? 'Save changes' : 'Saved'}
           </Button>
         }
@@ -143,6 +162,7 @@ function Settings() {
 
       {error && <div className="ui-alert ui-alert-error" role="alert">{error}</div>}
 
+      <form id="settings-form" onSubmit={handleSave}>
       {/* Leave allowances */}
       <section className="ui-card settings-section" aria-labelledby="settings-allowances">
         <header className="settings-section-header">
@@ -194,9 +214,10 @@ function Settings() {
           ))}
         </fieldset>
         {form.workingDays.length === 0 && (
-          <p className="form-hint settings-error">Choose at least one working day.</p>
+          <p className="form-hint settings-error" role="alert">Choose at least one working day.</p>
         )}
       </section>
+      </form>
 
       {/* Holidays */}
       <section className="ui-card settings-section" aria-labelledby="settings-holidays">
@@ -268,7 +289,12 @@ function Settings() {
       {isDirty && (
         <div className="settings-savebar" role="status">
           <span>You have unsaved changes.</span>
-          <Button onClick={handleSave} loading={saving} disabled={saving}>
+          <Button
+            type="submit"
+            form="settings-form"
+            loading={saving}
+            disabled={saving || form.workingDays.length === 0}
+          >
             Save changes
           </Button>
         </div>

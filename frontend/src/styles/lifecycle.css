@@ -244,7 +244,7 @@
 
 @media print {
   /* Print only the payslip: everything else on the page is hidden. */
-  body > *:not(.payslip-print) {
+  body:has(> .payslip-print) > *:not(.payslip-print) {
     display: none !important;
   }
 

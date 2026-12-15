@@ -22,9 +22,14 @@ export function notFound(req, res) {
 }
 
 // Express recognises an error handler by its four parameters.
-// eslint-disable-next-line no-unused-vars
 export function errorHandler(error, req, res, next) {
-  let status = error.status || 500
+  // Part of the reply was already sent (e.g. a live stream): a second
+  // reply is impossible, so let Express close the connection.
+  if (res.headersSent) {
+    return next(error)
+  }
+
+  let status = error.status || error.statusCode || 500
   let message = error.message || 'Something went wrong'
 
   if (error.name === 'ValidationError') {
@@ -50,8 +55,16 @@ export function errorHandler(error, req, res, next) {
       : 'This record already exists'
   }
 
+  if (error.type === 'entity.parse.failed') {
+    message = 'The request body is not valid JSON'
+  }
+
   if (status >= 500) {
     console.error(error)
+    // Driver / stack details are for the server log, not the browser.
+    if (process.env.NODE_ENV === 'production') {
+      message = 'Something went wrong'
+    }
   }
 
   res.status(status).json({

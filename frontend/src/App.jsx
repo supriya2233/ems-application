@@ -1,4 +1,4 @@
-import { lazy } from 'react'
+import { Suspense, lazy } from 'react'
 import {
   BrowserRouter,
   Navigate,
@@ -7,6 +7,7 @@ import {
 } from 'react-router-dom'
 
 import Layout from './components/layout/Layout'
+import RouteTitle from './components/layout/RouteTitle'
 import FeedbackProvider from './components/common/FeedbackProvider'
 import LiveEventsProvider from './components/live/LiveEventsProvider'
 
@@ -16,6 +17,7 @@ import LiveEventsProvider from './components/live/LiveEventsProvider'
  * page is opened, instead of one big file up front. <Suspense> in
  * Layout.jsx shows "Loading page…" during that first download.
  */
+const Landing = lazy(() => import('./pages/Landing'))
 const Dashboard = lazy(() => import('./pages/Dashboard'))
 const Approvals = lazy(() => import('./pages/Approvals'))
 const Employees = lazy(() => import('./pages/Employees'))
@@ -72,16 +74,24 @@ function App() {
     <FeedbackProvider>
       <LiveEventsProvider>
         <BrowserRouter>
+          <RouteTitle />
           <Routes>
-            <Route element={<Layout />}>
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route
+              path="/"
+              element={
+                <Suspense fallback={<p className="ui-loading page-loading" role="status">Loading…</p>}>
+                  <Landing />
+                </Suspense>
+              }
+            />
 
+            <Route element={<Layout />}>
               {routes.map(([path, Page]) => (
                 <Route key={path} path={path} element={<Page />} />
               ))}
             </Route>
 
-            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
       </LiveEventsProvider>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { LayoutGrid, List, Network, Plus, Users } from 'lucide-react'
 
 import Badge from '../components/common/Badge'
@@ -20,6 +20,7 @@ import {
 } from '../services/employeeService'
 import { getAvatarColor, getInitials } from '../utils/avatar'
 import { todayKey } from '../utils/leave'
+import { buildReportingTree } from '../utils/orgChart'
 
 const EMPLOYMENT_TYPES = ['Full-time', 'Part-time', 'Contract', 'Intern']
 const EMPLOYEE_STATUSES = ['Active', 'Onboarding', 'On Leave', 'Inactive']
@@ -64,6 +65,39 @@ function Avatar({ employee, size = 'md' }) {
   )
 }
 
+/* One department's people, nested under their managers. */
+function OrgTree({ people, showDepartment }) {
+  const { roots, reportsOf } = buildReportingTree(people)
+
+  const renderPerson = (employee) => {
+    const reports = reportsOf.get(employee._id)
+    return (
+      <li key={employee._id}>
+        <div className="org-person">
+          <Avatar employee={employee} size="sm" />
+          <span>
+            <Link className="person-link" to={`/employees/${employee.employeeId}`}>
+              {employee.name}
+            </Link>
+            <small>
+              {employee.role}
+              {employee.department && showDepartment ? ` · ${employee.department}` : ''}
+              {reports.length > 0 ? ` · ${reports.length} direct ${reports.length === 1 ? 'report' : 'reports'}` : ''}
+            </small>
+          </span>
+        </div>
+        {reports.length > 0 && (
+          <ul className="org-reports" aria-label={`Reports to ${employee.name}`}>
+            {reports.map(renderPerson)}
+          </ul>
+        )}
+      </li>
+    )
+  }
+
+  return <ul>{roots.map(renderPerson)}</ul>
+}
+
 function Employees() {
   const toast = useToast()
   const confirm = useConfirm()
@@ -81,6 +115,14 @@ function Employees() {
   // form: null (closed) or { mode: 'add' | 'edit', values }
   const [form, setForm] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  useEffect(() => {
+    if (searchParams.get('action') === 'add') {
+      setForm({ mode: 'add', values: emptyEmployee })
+      setSearchParams({}, { replace: true })
+    }
+  }, [searchParams, setSearchParams])
 
   // Another tab adding or editing someone reloads the list.
   const refreshKey = useLiveRefresh(['employees', 'departments'])
@@ -145,6 +187,13 @@ function Employees() {
 
   // One column per department (from the Departments page), plus one
   // for people whose department doesn't exist there any more.
+  // Top of the chart: people who manage others and report to no one
+  // in the list (built from each employee's manager field).
+  const orgLeaders = useMemo(() => {
+    const { roots, reportsOf } = buildReportingTree(filtered)
+    return roots.filter((employee) => reportsOf.get(employee._id).length > 0)
+  }, [filtered])
+
   const orgColumns = useMemo(() => {
     const known = new Set(departmentNames)
     const columns = departmentNames.map((name) => ({
@@ -231,6 +280,8 @@ function Employees() {
     {
       key: 'employee',
       label: 'Employee',
+      sortable: true,
+      sortValue: (employee) => employee.name,
       render: (employee) => (
         <div className="person-cell">
           <Avatar employee={employee} />
@@ -243,10 +294,10 @@ function Employees() {
         </div>
       ),
     },
-    { key: 'role', label: 'Role' },
-    { key: 'department', label: 'Department' },
-    { key: 'employmentType', label: 'Employment' },
-    { key: 'status', label: 'Status', render: (employee) => <Badge>{employee.status}</Badge> },
+    { key: 'role', label: 'Role', sortable: true },
+    { key: 'department', label: 'Department', sortable: true },
+    { key: 'employmentType', label: 'Employment', sortable: true },
+    { key: 'status', label: 'Status', sortable: true, render: (employee) => <Badge>{employee.status}</Badge> },
     { key: 'actions', label: 'Actions', render: actions },
   ]
 
@@ -331,7 +382,14 @@ function Employees() {
         </div>
 
         {view === 'list' && (
-          <DataTable caption="Employees" columns={columns} data={filtered} loading={loading} emptyState={emptyState} />
+          <DataTable
+            caption="Employees"
+            columns={columns}
+            data={filtered}
+            loading={loading}
+            emptyState={emptyState}
+            pageSize={10}
+          />
         )}
 
         {view === 'card' &&
@@ -368,8 +426,19 @@ function Employees() {
           ) : (
             <div className="org-chart-v2">
               <div className="org-root-v2">
-                <strong>Administrator</strong>
-                <span>System manager</span>
+                {orgLeaders.length > 0 ? (
+                  <>
+                    <strong>{orgLeaders.map((leader) => leader.name).join(', ')}</strong>
+                    <span>
+                      {orgLeaders.length === 1 ? orgLeaders[0].role || 'Leads the organisation' : 'Leadership'}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <strong>{filtered.length} {filtered.length === 1 ? 'person' : 'people'}</strong>
+                    <span>No reporting lines set yet — add a manager on each profile</span>
+                  </>
+                )}
               </div>
 
               {orgColumns.length === 0 ? (
@@ -389,19 +458,7 @@ function Employees() {
                       {column.people.length === 0 ? (
                         <p className="org-empty">No one{isFiltered ? ' matches' : ' yet'}</p>
                       ) : (
-                        <ul>
-                          {column.people.map((employee) => (
-                            <li key={employee._id}>
-                              <Avatar employee={employee} size="sm" />
-                              <span>
-                                <Link className="person-link" to={`/employees/${employee.employeeId}`}>
-                                  {employee.name}
-                                </Link>
-                                <small>{employee.role}{employee.department && column.warning ? ` · ${employee.department}` : ''}</small>
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
+                        <OrgTree people={column.people} showDepartment={column.warning} />
                       )}
                     </section>
                   ))}

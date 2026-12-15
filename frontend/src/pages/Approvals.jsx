@@ -63,7 +63,7 @@ function Approvals() {
 
   const decide = async (item, action) => {
     setBusyId(item.id)
-    const updated = await action(item.leave)
+    const updated = await action(item.leave, { balance: item.balance })
     setBusyId(null)
 
     if (updated) {
@@ -194,9 +194,15 @@ function Approvals() {
                     <div className="approval-balance">
                       <span className="approval-balance-label">{leave.type} balance</span>
                       <LeaveBalances balances={[balance]} compact />
-                      {balance.remaining !== null && (
+                      {balance.remaining !== null && balance.remaining - leave.days >= 0 && (
                         <span className="approval-balance-after">
-                          After approval: {balance.remaining - leave.days} left
+                          After approval: {plural(balance.remaining - leave.days, 'day')} left
+                        </span>
+                      )}
+                      {balance.remaining !== null && balance.remaining - leave.days < 0 && (
+                        <span className="approval-balance-after approval-balance-deficit" role="note">
+                          <CircleAlert size={14} aria-hidden="true" />
+                          Over balance by {plural(leave.days - Math.max(balance.remaining, 0), 'day')}
                         </span>
                       )}
                     </div>

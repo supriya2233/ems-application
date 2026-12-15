@@ -1,90 +1,57 @@
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useState } from 'react'
 import { Outlet } from 'react-router-dom'
 
-import Sidebar from './Sidebar'
-import Header from './Header'
-
-const RAIL_KEY = 'ems.sidebar'
+import TopNav from './TopNav'
+import CommandPalette from './CommandPalette'
+import { PageSkeleton } from '../common/Skeleton'
+import { applyTheme, getInitialTheme } from '../../utils/theme'
 
 function Layout() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+  const [isPaletteOpen, setIsPaletteOpen] = useState(false)
+  const [theme, setTheme] = useState(() => getInitialTheme())
 
-  // Wide screens show the sidebar with labels; it can be folded to
-  // an icon rail. The choice is remembered in this browser.
-  const [isRail, setIsRail] = useState(() => localStorage.getItem(RAIL_KEY) === 'rail')
-
-  const toggleRail = () => {
-    setIsRail((current) => {
-      localStorage.setItem(RAIL_KEY, current ? 'open' : 'rail')
-      return !current
+  const toggleTheme = useCallback(() => {
+    setTheme((current) => {
+      const next = current === 'dark' ? 'light' : 'dark'
+      applyTheme(next)
+      return next
     })
-  }
+  }, [])
 
-  const closeSidebar = () => {
-    setIsSidebarOpen(false)
-  }
-
-  // Let keyboard users close the mobile drawer with Escape.
-  // The listener only exists while the drawer is open.
+  // Ctrl+K / Cmd+K opens the command palette anywhere in the app shell.
   useEffect(() => {
-    if (!isSidebarOpen) {
-      return undefined
-    }
-
-    const handleKeyDown = (event) => {
-      if (event.key === 'Escape') {
-        setIsSidebarOpen(false)
+    const onKeyDown = (event) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setIsPaletteOpen((open) => !open)
       }
     }
-
-    document.addEventListener('keydown', handleKeyDown)
-
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [isSidebarOpen])
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   return (
-    <div className={`app ${isRail ? 'app-rail' : ''}`}>
-
-      <Sidebar
-        isOpen={isSidebarOpen}
-        closeSidebar={closeSidebar}
-        isRail={isRail}
-        toggleRail={toggleRail}
+    <div className="min-h-screen bg-canvas text-ink">
+      <TopNav
+        onOpenCommandPalette={() => setIsPaletteOpen(true)}
+        theme={theme}
+        onToggleTheme={toggleTheme}
       />
 
-      {isSidebarOpen && (
-        <div
-          className="sidebar-overlay"
-          onClick={closeSidebar}
-          aria-hidden="true"
-        />
-      )}
+      <main className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 animate-[page-enter_240ms_cubic-bezier(0.2,0.8,0.2,1)]">
+        {/* Each page's code is downloaded the first time it is
+            opened (see App.jsx); this shows while it arrives. */}
+        <Suspense fallback={<PageSkeleton />}>
+          <Outlet />
+        </Suspense>
+      </main>
 
-      <div className="main-wrapper">
-
-        <Header
-          openSidebar={() => setIsSidebarOpen(true)}
-          isSidebarOpen={isSidebarOpen}
-        />
-
-        <main className="page-content">
-          {/* Each page's code is downloaded the first time it is
-              opened (see App.jsx); this shows while it arrives. */}
-          <Suspense
-            fallback={
-              <p className="ui-loading page-loading" role="status">
-                Loading page…
-              </p>
-            }
-          >
-            <Outlet />
-          </Suspense>
-        </main>
-
-      </div>
-
+      <CommandPalette
+        isOpen={isPaletteOpen}
+        onClose={() => setIsPaletteOpen(false)}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+      />
     </div>
   )
 }

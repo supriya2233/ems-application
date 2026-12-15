@@ -5,6 +5,7 @@ import Modal from '../components/common/Modal'
 import EmployeePicker from '../components/common/EmployeePicker'
 import SearchBar from '../components/common/SearchBar'
 import Badge from '../components/common/Badge'
+import DataTable from '../components/common/DataTable'
 import {
   getAssets,
   createAsset,
@@ -356,6 +357,7 @@ function Assets() {
 
           <select
             className="form-control"
+            aria-label="Filter by category"
             value={categoryFilter}
             onChange={(event) => setCategoryFilter(event.target.value)}
           >
@@ -370,6 +372,7 @@ function Assets() {
 
           <select
             className="form-control"
+            aria-label="Filter by status"
             value={statusFilter}
             onChange={(event) => setStatusFilter(event.target.value)}
           >
@@ -397,116 +400,91 @@ function Assets() {
             </p>
           </div>
         ) : (
-          <div className="ui-table-wrap">
-            <table className="ui-table">
-              <thead>
-                <tr>
-                  <th>Asset</th>
-                  <th>Category</th>
-                  <th>Employee</th>
-                  <th>Assigned Date</th>
-                  <th>Status</th>
-                  <th>Condition</th>
-                  <th>Value</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {filteredAssets.map((asset) => (
-                  <tr key={asset._id}>
-                    <td>
-                      <div className="table-primary">
-                        {asset.assetName}
-                      </div>
-                      <div className="table-secondary">
-                        {asset.assetId}
-                      </div>
-                    </td>
-
-                    <td>{asset.category}</td>
-
-                    <td>
-                      {asset.employeeName ? (
-                        <>
-                          <div className="table-primary">
-                            {asset.employeeName}
-                          </div>
-                          <div className="table-secondary">
-                            {asset.employeeId || '-'}
-                          </div>
-                        </>
-                      ) : (
-                        '-'
-                      )}
-                    </td>
-
-                    <td>{formatDate(asset.assignedDate)}</td>
-
-                    <td>
-                      <Badge variant={getStatusVariant(asset.status)}>
-                        {asset.status}
-                      </Badge>
-                    </td>
-
-                    <td>
-                      <Badge
-                        variant={getConditionVariant(asset.condition)}
-                      >
-                        {asset.condition}
-                      </Badge>
-                    </td>
-
-                    <td>{formatValue(asset.value)}</td>
-
-                    <td>
-                      <div className="table-actions">
-                        {asset.employeeId ? (
-                          <Button
-                            size="small"
-                            onClick={() => setHandover({ asset, mode: 'return' })}
-                          >
-                            Return
-                          </Button>
-                        ) : asset.status === 'Available' && (
-                          <Button
-                            size="small"
-                            onClick={() => setHandover({ asset, mode: 'assign' })}
-                          >
-                            Assign
-                          </Button>
-                        )}
-
-                        <Button
-                          variant="secondary"
-                          size="small"
-                          onClick={() => setViewAsset(asset)}
-                        >
-                          View
-                        </Button>
-
-                        <Button
-                          variant="secondary"
-                          size="small"
-                          onClick={() => openEditModal(asset)}
-                        >
-                          Edit
-                        </Button>
-
-                        <Button
-                          variant="danger"
-                          size="small"
-                          onClick={() => handleDelete(asset)}
-                        >
-                          Delete
-                        </Button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption="Assets"
+            data={filteredAssets}
+            pageSize={20}
+            columns={[
+              {
+                key: 'assetName',
+                label: 'Asset',
+                sortable: true,
+                render: (asset) => (
+                  <>
+                    <div className="table-primary">{asset.assetName}</div>
+                    <div className="table-secondary">{asset.assetId}</div>
+                  </>
+                ),
+              },
+              { key: 'category', label: 'Category', sortable: true },
+              {
+                key: 'employeeName',
+                label: 'Employee',
+                sortable: true,
+                render: (asset) =>
+                  asset.employeeName ? (
+                    <>
+                      <div className="table-primary">{asset.employeeName}</div>
+                      <div className="table-secondary">{asset.employeeId || '-'}</div>
+                    </>
+                  ) : (
+                    '-'
+                  ),
+              },
+              {
+                key: 'assignedDate',
+                label: 'Assigned Date',
+                sortable: true,
+                sortValue: (asset) => (asset.assignedDate ? new Date(asset.assignedDate).getTime() : null),
+                render: (asset) => formatDate(asset.assignedDate),
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                sortable: true,
+                render: (asset) => <Badge variant={getStatusVariant(asset.status)}>{asset.status}</Badge>,
+              },
+              {
+                key: 'condition',
+                label: 'Condition',
+                sortable: true,
+                render: (asset) => <Badge variant={getConditionVariant(asset.condition)}>{asset.condition}</Badge>,
+              },
+              {
+                key: 'value',
+                label: 'Value',
+                sortable: true,
+                sortValue: (asset) => Number(asset.value) || 0,
+                render: (asset) => formatValue(asset.value),
+              },
+              {
+                key: 'actions',
+                label: 'Actions',
+                render: (asset) => (
+                  <div className="table-actions">
+                    {asset.employeeId ? (
+                      <Button size="small" onClick={() => setHandover({ asset, mode: 'return' })} aria-label={`Return ${asset.assetName}`}>
+                        Return
+                      </Button>
+                    ) : asset.status === 'Available' && (
+                      <Button size="small" onClick={() => setHandover({ asset, mode: 'assign' })} aria-label={`Assign ${asset.assetName}`}>
+                        Assign
+                      </Button>
+                    )}
+                    <Button variant="secondary" size="small" onClick={() => setViewAsset(asset)} aria-label={`View ${asset.assetName}`}>
+                      View
+                    </Button>
+                    <Button variant="secondary" size="small" onClick={() => openEditModal(asset)} aria-label={`Edit ${asset.assetName}`}>
+                      Edit
+                    </Button>
+                    <Button variant="danger" size="small" onClick={() => handleDelete(asset)} aria-label={`Delete ${asset.assetName}`}>
+                      Delete
+                    </Button>
+                  </div>
+                ),
+              },
+            ]}
+          />
         )}
       </div>
 <Modal

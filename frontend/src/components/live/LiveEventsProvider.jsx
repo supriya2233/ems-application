@@ -60,6 +60,10 @@ function LiveEventsProvider({ children }) {
   useEffect(() => {
     loadLatest()
 
+    // Only the leader tab knows the stream's real status.
+    let isLeader = false
+    let leaderStatus = 'connecting'
+
     /* ---- What to do with each kind of message (every tab) ---- */
     const handlers = {
       activity: (event) => {
@@ -89,7 +93,15 @@ function LiveEventsProvider({ children }) {
         }
       },
 
-      status: (value) => setStatus(value),
+      status: (value) => {
+        if (isLeader) leaderStatus = value
+        setStatus(value)
+      },
+
+      // A follower tab asks the leader how the stream is doing.
+      'status-request': () => {
+        if (isLeader) channel?.postMessage({ name: 'status', data: leaderStatus })
+      },
 
       // The stream reconnected: notifications may have been missed.
       resync: () => loadLatest(),
@@ -115,9 +127,12 @@ function LiveEventsProvider({ children }) {
     let source = null
     let releaseLock = null
 
-    const openStream = () => {
+    // `handoff`: this tab took over from a leader that closed, so
+    // messages sent in between were missed; reload once connected.
+    const openStream = ({ handoff = false } = {}) => {
       source = new EventSource(`${API_BASE}/stream`)
       let hasConnected = false
+      let needsResync = handoff
 
       const read = (message) => {
         try {
@@ -129,8 +144,9 @@ function LiveEventsProvider({ children }) {
 
       source.addEventListener('ready', () => {
         emit('status', 'live')
-        if (hasConnected) emit('resync')
+        if (hasConnected || needsResync) emit('resync')
         hasConnected = true
+        needsResync = false
       })
 
       for (const name of ['activity', 'notification', 'notifications-read']) {
@@ -145,23 +161,37 @@ function LiveEventsProvider({ children }) {
 
     const lockAbort = new AbortController()
 
-    if (navigator.locks?.request) {
-      navigator.locks
-        .request(LOCK_NAME, { signal: lockAbort.signal }, () => {
-          if (closed) return undefined
-          openStream()
-          // Hold the lock until this tab closes or unmounts.
-          return new Promise((resolve) => {
-            releaseLock = resolve
-          })
-        })
-        .catch(() => {
-          // Aborted while waiting: this tab was closed first.
-        })
+    const lead = (handoff) => {
+      if (closed) return undefined
+      isLeader = true
+      openStream({ handoff })
+      // Hold the lock until this tab closes or unmounts.
+      return new Promise((resolve) => {
+        releaseLock = resolve
+      })
+    }
 
-      // Followers: another tab already streams for us.
-      setStatus('live')
+    if (navigator.locks?.request) {
+      // Free lock: lead now. Taken: follow, ask the leader for its
+      // real status (it may be offline), and queue up to take over.
+      navigator.locks
+        .request(LOCK_NAME, { ifAvailable: true }, (lock) => {
+          if (lock) return lead(false)
+          if (closed) return undefined
+
+          setStatus('connecting')
+          channel?.postMessage({ name: 'status-request' })
+
+          navigator.locks
+            .request(LOCK_NAME, { signal: lockAbort.signal }, () => lead(true))
+            .catch(() => {
+              // Aborted while waiting: this tab was closed first.
+            })
+          return undefined
+        })
+        .catch(() => {})
     } else {
+      isLeader = true
       openStream() // very old browser: one stream per tab
     }
 
@@ -191,19 +221,49 @@ function LiveEventsProvider({ children }) {
     }
   }, [loadLatest, toast])
 
-  const markRead = useCallback(async (id) => {
-    setNotifications((current) =>
-      current.map((item) => (item._id === id ? { ...item, read: true } : item)),
-    )
-    const result = await markNotificationRead(id)
-    setUnreadCount(result.unreadCount)
-  }, [])
+  // Optimistic: the bell updates at once. If the server refuses, the
+  // previous state comes back and the person is told.
+  const markRead = useCallback(
+    async (id) => {
+      let previous = null
+      setNotifications((current) => {
+        previous = current
+        return current.map((item) => (item._id === id ? { ...item, read: true } : item))
+      })
+      try {
+        const result = await markNotificationRead(id)
+        setUnreadCount(result.unreadCount)
+        return true
+      } catch (error) {
+        if (previous) setNotifications(previous)
+        toast.error(error.message || 'Couldn’t mark the notification as read')
+        return false
+      }
+    },
+    [toast],
+  )
 
   const markAllRead = useCallback(async () => {
-    setNotifications((current) => current.map((item) => ({ ...item, read: true })))
-    setUnreadCount(0)
-    await markAllNotificationsRead()
-  }, [])
+    let previous = null
+    let previousCount = 0
+    setNotifications((current) => {
+      previous = current
+      return current.map((item) => ({ ...item, read: true }))
+    })
+    setUnreadCount((count) => {
+      previousCount = count
+      return 0
+    })
+    try {
+      await markAllNotificationsRead()
+      return true
+    } catch (error) {
+      if (previous) setNotifications(previous)
+      setUnreadCount(previousCount)
+      toast.error(error.message || 'Couldn’t mark notifications as read')
+      return false
+    }
+  }, [toast])
 
   const value = useMemo(
     () => ({

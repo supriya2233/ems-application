@@ -1,72 +1,54 @@
 import Asset from '../models/Asset.js'
+import { findPage } from '../services/pagination.js'
 import { AppError } from '../middleware/errorHandler.js'
+import { escapeRegex } from '../services/activityQuery.js'
 import { assignId } from '../services/idService.js'
 import { getLink, linkEmployee } from '../services/employeeLink.js'
 import { publishChange } from '../services/activity.js'
 import { assignAsset, recordAssignmentChange, returnAsset } from '../services/assetService.js'
 
 export const getAssets = async (req, res) => {
-  try {
-    const { status, category, search } = req.query
+  const { status, category, search } = req.query
 
-    const filter = {}
+  const filter = {}
 
-    if (status) {
-      filter.status = status
-    }
-
-    if (category) {
-      filter.category = category
-    }
-
-    if (search) {
-      filter.$or = [
-        { assetId: { $regex: search, $options: 'i' } },
-        { assetName: { $regex: search, $options: 'i' } },
-        { employeeId: { $regex: search, $options: 'i' } },
-        { employeeName: { $regex: search, $options: 'i' } },
-        { serialNumber: { $regex: search, $options: 'i' } },
-      ]
-    }
-
-    const assets = await Asset.find(filter).sort({ createdAt: -1 })
-
-    res.json({
-      success: true,
-      count: assets.length,
-      data: assets,
-    })
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch assets',
-      error: error.message,
-    })
+  if (status) {
+    filter.status = status
   }
+
+  if (category) {
+    filter.category = category
+  }
+
+  // Only plain strings; "?search[$ne]=x" would arrive as an object.
+  if (typeof search === 'string' && search.trim()) {
+    // Escaped, so "C++" or ".*" match literally instead of being a pattern.
+    const pattern = new RegExp(escapeRegex(search.trim().slice(0, 100)), 'i')
+    filter.$or = ['assetId', 'assetName', 'employeeId', 'employeeName', 'serialNumber'].map((field) => ({
+      [field]: pattern,
+    }))
+  }
+
+  res.json({
+    success: true,
+    ...(await findPage(Asset, filter, { createdAt: -1 }, req.query)),
+  })
 }
 
 export const getAssetById = async (req, res) => {
-  try {
-    const asset = await Asset.findById(req.params.id)
+  const asset = await Asset.findById(req.params.id)
 
-    if (!asset) {
-      return res.status(404).json({
-        success: false,
-        message: 'Asset not found',
-      })
-    }
-
-    res.json({
-      success: true,
-      data: asset,
-    })
-  } catch (error) {
-    res.status(500).json({
+  if (!asset) {
+    return res.status(404).json({
       success: false,
-      message: 'Failed to fetch asset',
-      error: error.message,
+      message: 'Asset not found',
     })
   }
+
+  res.json({
+    success: true,
+    data: asset,
+  })
 }
 
 export const createAsset = async (req, res) => {
@@ -117,29 +99,21 @@ export const updateAsset = async (req, res) => {
 }
 
 export const deleteAsset = async (req, res) => {
-  try {
-    const asset = await Asset.findByIdAndDelete(req.params.id)
+  const asset = await Asset.findByIdAndDelete(req.params.id)
 
-    if (!asset) {
-      return res.status(404).json({
-        success: false,
-        message: 'Asset not found',
-      })
-    }
-
-    publishChange('assets', 'deleted', asset, null)
-
-    res.json({
-      success: true,
-      message: 'Asset deleted successfully',
-    })
-  } catch (error) {
-    res.status(500).json({
+  if (!asset) {
+    return res.status(404).json({
       success: false,
-      message: 'Failed to delete asset',
-      error: error.message,
+      message: 'Asset not found',
     })
   }
+
+  publishChange('assets', 'deleted', asset, null)
+
+  res.json({
+    success: true,
+    message: 'Asset deleted successfully',
+  })
 }
 
 

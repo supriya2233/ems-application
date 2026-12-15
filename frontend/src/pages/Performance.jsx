@@ -5,6 +5,7 @@ import Modal from '../components/common/Modal'
 import EmployeePicker from '../components/common/EmployeePicker'
 import SearchBar from '../components/common/SearchBar'
 import Badge from '../components/common/Badge'
+import DataTable from '../components/common/DataTable'
 import {
   getPerformanceRecords,
   createPerformance,
@@ -363,6 +364,7 @@ function Performance() {
 
           <select
             className="ui-select"
+            aria-label="Filter by status"
             value={statusFilter}
             onChange={(event) =>
               setStatusFilter(event.target.value)
@@ -394,98 +396,59 @@ function Performance() {
             </div>
           </div>
         ) : (
-          <div className="ui-table-wrapper">
-            <table className="ui-table">
-              <thead>
-                <tr>
-                  <th>Employee</th>
-                  <th>Review Period</th>
-                  <th>Reviewer</th>
-                  <th>Rating</th>
-                  <th>Review Date</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {filteredRecords.map((record) => (
-                  <tr key={record._id}>
-                    <td>
-                      <div className="table-primary">
-                        {record.employeeName}
-                      </div>
-
-                      <div className="table-secondary">
-                        {record.employeeId} · {record.department}
-                      </div>
-                    </td>
-
-                    <td>
-                      {record.reviewPeriod || '—'}
-                    </td>
-
-                    <td>
-                      {record.reviewer || '—'}
-                    </td>
-
-                    <td>
-                      {renderRating(record.rating)}
-                    </td>
-
-                    <td>
-                      {record.reviewDate
-                        ? new Date(
-                            record.reviewDate,
-                          ).toLocaleDateString()
-                        : '—'}
-                    </td>
-
-                    <td>
-                      <Badge
-                        variant={getStatusVariant(
-                          record.status,
-                        )}
-                      >
-                        {record.status}
-                      </Badge>
-                    </td>
-
-                    <td>
-                      <div className="table-actions">
-                        <button
-                          className="ui-button ui-button-secondary ui-button-small"
-                          onClick={() =>
-                            setViewRecord(record)
-                          }
-                        >
-                          View
-                        </button>
-
-                        <button
-                          className="ui-button ui-button-secondary ui-button-small"
-                          onClick={() =>
-                            openEditModal(record)
-                          }
-                        >
-                          Edit
-                        </button>
-
-                        <button
-                          className="ui-button ui-button-danger ui-button-small"
-                          onClick={() =>
-                            handleDelete(record)
-                          }
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            caption="Performance reviews"
+            data={filteredRecords}
+            pageSize={20}
+            columns={[
+              {
+                key: 'employeeName',
+                label: 'Employee',
+                sortable: true,
+                render: (record) => (
+                  <>
+                    <div className="table-primary">{record.employeeName}</div>
+                    <div className="table-secondary">
+                      {record.employeeId} · {record.department}
+                    </div>
+                  </>
+                ),
+              },
+              { key: 'reviewPeriod', label: 'Review Period', sortable: true, render: (record) => record.reviewPeriod || '—' },
+              { key: 'reviewer', label: 'Reviewer', sortable: true, render: (record) => record.reviewer || '—' },
+              { key: 'rating', label: 'Rating', sortable: true, sortValue: (record) => Number(record.rating) || 0, render: (record) => renderRating(record.rating) },
+              {
+                key: 'reviewDate',
+                label: 'Review Date',
+                sortable: true,
+                sortValue: (record) => (record.reviewDate ? new Date(record.reviewDate).getTime() : null),
+                render: (record) => (record.reviewDate ? new Date(record.reviewDate).toLocaleDateString() : '—'),
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                sortable: true,
+                render: (record) => <Badge variant={getStatusVariant(record.status)}>{record.status}</Badge>,
+              },
+              {
+                key: 'actions',
+                label: 'Actions',
+                render: (record) => (
+                  <div className="table-actions">
+                    <Button variant="secondary" size="small" onClick={() => setViewRecord(record)} aria-label={`View review for ${record.employeeName}`}>
+                      View
+                    </Button>
+                    <Button variant="secondary" size="small" onClick={() => openEditModal(record)} aria-label={`Edit review for ${record.employeeName}`}>
+                      Edit
+                    </Button>
+                    <Button variant="danger" size="small" onClick={() => handleDelete(record)} aria-label={`Delete review for ${record.employeeName}`}>
+                      Delete
+                    </Button>
+                  </div>
+                ),
+              },
+            ]}
+          />
         )}
       </div>
 
@@ -528,9 +491,10 @@ function Performance() {
               </div>
 
               <div className="form-group">
-                <label>Review Period</label>
+                <label htmlFor="performance-reviewPeriod">Review Period</label>
 
                 <input
+                  id="performance-reviewPeriod"
                   name="reviewPeriod"
                   value={form.reviewPeriod}
                   onChange={handleChange}
@@ -540,9 +504,10 @@ function Performance() {
               </div>
 
               <div className="form-group">
-                <label>Review Date</label>
+                <label htmlFor="performance-reviewDate">Review Date</label>
 
                 <input
+                  id="performance-reviewDate"
                   type="date"
                   name="reviewDate"
                   value={form.reviewDate}
@@ -552,9 +517,10 @@ function Performance() {
               </div>
 
               <div className="form-group">
-                <label>Reviewer</label>
+                <label htmlFor="performance-reviewer">Reviewer</label>
 
                 <input
+                  id="performance-reviewer"
                   name="reviewer"
                   value={form.reviewer}
                   onChange={handleChange}
@@ -564,9 +530,10 @@ function Performance() {
               </div>
 
               <div className="form-group">
-                <label>Rating</label>
+                <label htmlFor="performance-rating">Rating</label>
 
                 <select
+                  id="performance-rating"
                   name="rating"
                   value={form.rating}
                   onChange={handleChange}
@@ -581,9 +548,10 @@ function Performance() {
               </div>
 
               <div className="form-group">
-                <label>Status</label>
+                <label htmlFor="performance-status">Status</label>
 
                 <select
+                  id="performance-status"
                   name="status"
                   value={form.status}
                   onChange={handleChange}
@@ -598,9 +566,10 @@ function Performance() {
             </div>
 
             <div className="form-group">
-              <label>Strengths</label>
+              <label htmlFor="performance-strengths">Strengths</label>
 
               <textarea
+                  id="performance-strengths"
                 name="strengths"
                 value={form.strengths}
                 onChange={handleChange}
@@ -610,9 +579,10 @@ function Performance() {
             </div>
 
             <div className="form-group">
-              <label>Areas for Improvement</label>
+              <label htmlFor="performance-improvements">Areas for Improvement</label>
 
               <textarea
+                  id="performance-improvements"
                 name="improvements"
                 value={form.improvements}
                 onChange={handleChange}
@@ -622,9 +592,10 @@ function Performance() {
             </div>
 
             <div className="form-group">
-              <label>Goals</label>
+              <label htmlFor="performance-goals">Goals</label>
 
               <textarea
+                  id="performance-goals"
                 name="goals"
                 value={form.goals}
                 onChange={handleChange}
@@ -634,9 +605,10 @@ function Performance() {
             </div>
 
             <div className="form-group">
-              <label>Comments</label>
+              <label htmlFor="performance-comments">Comments</label>
 
               <textarea
+                  id="performance-comments"
                 name="comments"
                 value={form.comments}
                 onChange={handleChange}

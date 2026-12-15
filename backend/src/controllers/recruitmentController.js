@@ -1,4 +1,5 @@
 import Recruitment from '../models/Recruitment.js'
+import { findPage } from '../services/pagination.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { assignId } from '../services/idService.js'
 import { publishChange } from '../services/activity.js'
@@ -8,45 +9,30 @@ export const getRecruitments = async (
   req,
   res,
 ) => {
-  try {
-    const {
-      status,
-      department,
-      position,
-    } = req.query
+  const {
+    status,
+    department,
+    position,
+  } = req.query
 
-    const filter = {}
+  const filter = {}
 
-    if (status) {
-      filter.status = status
-    }
-
-    if (department) {
-      filter.department = department
-    }
-
-    if (position) {
-      filter.position = position
-    }
-
-    const recruitments =
-      await Recruitment.find(filter).sort({
-        createdAt: -1,
-      })
-
-    res.json({
-      success: true,
-      count: recruitments.length,
-      data: recruitments,
-    })
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message:
-        'Failed to fetch recruitment records',
-      error: error.message,
-    })
+  if (status) {
+    filter.status = status
   }
+
+  if (department) {
+    filter.department = department
+  }
+
+  if (position) {
+    filter.position = position
+  }
+
+  res.json({
+    success: true,
+    ...(await findPage(Recruitment, filter, { createdAt: -1 }, req.query)),
+  })
 }
 
 
@@ -54,32 +40,23 @@ export const getRecruitment = async (
   req,
   res,
 ) => {
-  try {
-    const recruitment =
-      await Recruitment.findById(
-        req.params.id,
-      )
+  const recruitment =
+    await Recruitment.findById(
+      req.params.id,
+    )
 
-    if (!recruitment) {
-      return res.status(404).json({
-        success: false,
-        message:
-          'Recruitment record not found',
-      })
-    }
-
-    res.json({
-      success: true,
-      data: recruitment,
-    })
-  } catch (error) {
-    res.status(500).json({
+  if (!recruitment) {
+    return res.status(404).json({
       success: false,
       message:
-        'Failed to fetch recruitment record',
-      error: error.message,
+        'Recruitment record not found',
     })
   }
+
+  res.json({
+    success: true,
+    data: recruitment,
+  })
 }
 
 
@@ -143,35 +120,26 @@ export const deleteRecruitment = async (
   req,
   res,
 ) => {
-  try {
-    const recruitment =
-      await Recruitment.findByIdAndDelete(
-        req.params.id,
-      )
+  const recruitment =
+    await Recruitment.findByIdAndDelete(
+      req.params.id,
+    )
 
-    if (!recruitment) {
-      return res.status(404).json({
-        success: false,
-        message:
-          'Recruitment record not found',
-      })
-    }
-
-    publishChange('recruitment', 'deleted', recruitment, null)
-
-    res.json({
-      success: true,
-      message:
-        'Recruitment record deleted successfully',
-    })
-  } catch (error) {
-    res.status(500).json({
+  if (!recruitment) {
+    return res.status(404).json({
       success: false,
       message:
-        'Failed to delete recruitment record',
-      error: error.message,
+        'Recruitment record not found',
     })
   }
+
+  publishChange('recruitment', 'deleted', recruitment, null)
+
+  res.json({
+    success: true,
+    message:
+      'Recruitment record deleted successfully',
+  })
 }
 
 

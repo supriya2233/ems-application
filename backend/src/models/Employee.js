@@ -93,6 +93,11 @@ const employeeSchema = new mongoose.Schema(
   },
 )
 
+// Indexes for the fields lists are filtered and sorted by.
+employeeSchema.index({ department: 1, status: 1 })
+employeeSchema.index({ status: 1 })
+employeeSchema.index({ createdAt: -1 })
+
 const Employee = mongoose.model('Employee', employeeSchema)
 
 export default Employee

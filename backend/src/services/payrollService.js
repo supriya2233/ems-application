@@ -188,8 +188,7 @@ export async function generatePayroll(month, options = {}) {
     throw new AppError(409, `Nobody to generate for ${preview.month}. Check the list for the reasons.`)
   }
 
-  const created = await Payroll.insertMany(
-    ready.map((row) => ({
+  const docs = ready.map((row) => ({
       employeeId: row.employeeId,
       employeeName: row.name,
       department: row.department,
@@ -201,8 +200,24 @@ export async function generatePayroll(month, options = {}) {
       status: 'Draft',
       type: row.lastWorkingDay ? 'Final settlement' : 'Regular',
       breakdown: row.breakdown,
-    })),
-  )
+    }))
+
+  // The unique { employeeId, month } index is the real guard: if a
+  // second request inserted some of these first, keep the ones that
+  // went in and skip the duplicates instead of failing the batch.
+  let created
+  try {
+    created = await Payroll.insertMany(docs, { ordered: false })
+  } catch (error) {
+    const duplicatesOnly =
+      error.code === 11000 ||
+      (Array.isArray(error.writeErrors) && error.writeErrors.every((item) => (item.code ?? item.err?.code) === 11000))
+    if (!duplicatesOnly) throw error
+    created = error.insertedDocs ?? []
+    if (created.length === 0) {
+      throw new AppError(409, `${preview.month} payroll was already generated for these people`)
+    }
+  }
 
   // One event for the batch instead of one per person.
   publish({
@@ -284,19 +299,40 @@ export async function createFinalSettlement(employee, lastWorkingDay) {
   }
 
   if (existing) {
-    const after = await Payroll.findByIdAndUpdate(existing._id, fields, { returnDocument: 'after' }).lean()
+    // Only touch the record while it is still not processed: another
+    // request may have run payroll since we read it.
+    const after = await Payroll.findOneAndUpdate(
+      { _id: existing._id, status: { $ne: 'Processed' } },
+      fields,
+      { returnDocument: 'after', runValidators: true },
+    ).lean()
+    if (!after) return Payroll.findById(existing._id).lean()
     publishChange('payroll', 'updated', existing, after, { notify: false })
     return after
   }
 
-  const created = await Payroll.create({
-    ...fields,
-    employeeId: employee.employeeId,
-    employeeName: employee.name,
-    department: employee.department,
-    month,
-    status: 'Pending',
+  // Atomic upsert: if a concurrent request created this month's record
+  // a moment ago, update that one instead of inserting a duplicate.
+  const result = await Payroll.findOneAndUpdate(
+    { employeeId: employee.employeeId, month, status: { $ne: 'Processed' } },
+    {
+      $set: fields,
+      $setOnInsert: {
+        employeeName: employee.name,
+        department: employee.department,
+        status: 'Pending',
+      },
+    },
+    { upsert: true, returnDocument: 'after', runValidators: true, includeResultMetadata: true },
+  ).catch(async (error) => {
+    // The month's record exists and is Processed: leave it alone.
+    if (error.code === 11000) return { value: await Payroll.findOne({ employeeId: employee.employeeId, month }).lean() }
+    throw error
   })
-  publishChange('payroll', 'created', null, created.toObject(), { notify: false })
-  return created.toObject()
+
+  const record = result.value?.toObject ? result.value.toObject() : result.value
+  if (result.lastErrorObject?.upserted) {
+    publishChange('payroll', 'created', null, record, { notify: false })
+  }
+  return record
 }

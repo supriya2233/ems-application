@@ -6,6 +6,7 @@ import Modal from '../components/common/Modal'
 import EmployeePicker from '../components/common/EmployeePicker'
 import SearchBar from '../components/common/SearchBar'
 import Badge from '../components/common/Badge'
+import DataTable from '../components/common/DataTable'
 import {
   getDocuments,
   createDocument,
@@ -14,7 +15,7 @@ import {
 } from '../services/documentService'
 import { useConfirm, useToast } from '../components/common/feedbackContext'
 import { useLiveRefresh } from '../components/live/liveEventsContext'
-import { expiryInfo } from '../utils/documents'
+import { expiryInfo, safeFileUrl } from '../utils/documents'
 
 const initialForm = {
   documentId: '',
@@ -366,8 +367,8 @@ function Documents() {
             <h2>Employee Documents</h2>
 
             <p>
-              Store document information and monitor verification
-              status.
+              Record each document’s details and a link to the file,
+              then track verification and expiry.
             </p>
           </div>
         </div>
@@ -381,6 +382,7 @@ function Documents() {
 
           <select
             className="ui-select"
+            aria-label="Filter by document type"
             value={typeFilter}
             onChange={(event) =>
               setTypeFilter(event.target.value)
@@ -397,6 +399,7 @@ function Documents() {
 
           <select
             className="ui-select"
+            aria-label="Filter by status"
             value={statusFilter}
             onChange={(event) =>
               setStatusFilter(event.target.value)
@@ -427,127 +430,91 @@ function Documents() {
             </div>
           </div>
         ) : (
-          <div className="ui-table-wrapper">
-            <table className="ui-table">
-              <thead>
-                <tr>
-                  <th>Document</th>
-                  <th>Employee</th>
-                  <th>Type</th>
-                  <th>Issue Date</th>
-                  <th>Expiry Date</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {filteredDocuments.map((document) => (
-                  <tr
-                    key={document._id}
-                    id={`document-${document._id}`}
-                    className={document._id === focusId ? 'document-row-focus' : undefined}
-                  >
-                    <td>
-                      <div className="table-primary">
-                        {document.documentName}
-                      </div>
-
-                      <div className="table-secondary">
-                        {document.documentId}
-                      </div>
-                    </td>
-
-                    <td>
-                      <div className="table-primary">
-                        {document.employeeName}
-                      </div>
-
-                      <div className="table-secondary">
-                        {document.employeeId}
-                      </div>
-                    </td>
-
-                    <td>
-                      {document.documentType}
-                    </td>
-
-                    <td>
-                      {document.issueDate
-                        ? new Date(
-                            document.issueDate,
-                          ).toLocaleDateString()
-                        : '—'}
-                    </td>
-
-                    <td>
-                      {document.expiryDate
-                        ? new Date(
-                            document.expiryDate,
-                          ).toLocaleDateString()
-                        : '—'}
-                      {expiryInfo(document.expiryDate).text && (
-                        <div className={`document-expiry document-expiry-${expiryInfo(document.expiryDate).state}`}>
-                          {expiryInfo(document.expiryDate).text}
-                        </div>
+          <DataTable
+            caption="Employee documents"
+            data={filteredDocuments}
+            getRowProps={(document) => ({
+              id: `document-${document._id}`,
+              className: document._id === focusId ? 'document-row-focus' : undefined,
+            })}
+            columns={[
+              {
+                key: 'documentName',
+                label: 'Document',
+                sortable: true,
+                render: (document) => (
+                  <>
+                    <div className="table-primary">{document.documentName}</div>
+                    <div className="table-secondary">{document.documentId}</div>
+                  </>
+                ),
+              },
+              {
+                key: 'employeeName',
+                label: 'Employee',
+                sortable: true,
+                render: (document) => (
+                  <>
+                    <div className="table-primary">{document.employeeName}</div>
+                    <div className="table-secondary">{document.employeeId}</div>
+                  </>
+                ),
+              },
+              { key: 'documentType', label: 'Type', sortable: true },
+              {
+                key: 'issueDate',
+                label: 'Issue Date',
+                sortable: true,
+                sortValue: (document) => (document.issueDate ? new Date(document.issueDate).getTime() : null),
+                render: (document) => (document.issueDate ? new Date(document.issueDate).toLocaleDateString() : '—'),
+              },
+              {
+                key: 'expiryDate',
+                label: 'Expiry Date',
+                sortable: true,
+                sortValue: (document) => (document.expiryDate ? new Date(document.expiryDate).getTime() : null),
+                render: (document) => {
+                  const expiry = expiryInfo(document.expiryDate)
+                  return (
+                    <>
+                      {document.expiryDate ? new Date(document.expiryDate).toLocaleDateString() : '—'}
+                      {expiry.text && (
+                        <div className={`document-expiry document-expiry-${expiry.state}`}>{expiry.text}</div>
                       )}
-                    </td>
-
-                    <td>
-                      <Badge
-                        variant={getStatusVariant(
-                          document.status,
-                        )}
-                      >
-                        {document.status}
-                      </Badge>
-                    </td>
-
-                    <td>
-                      <div className="table-actions">
-                        {document.status === 'Pending Verification' && (
-                          <Button
-                            size="small"
-                            loading={verifyingId === document._id}
-                            onClick={() => handleVerify(document)}
-                          >
-                            Verify
-                          </Button>
-                        )}
-
-                        <button
-                          className="ui-button ui-button-secondary ui-button-small"
-                          onClick={() =>
-                            setViewDocument(document)
-                          }
-                        >
-                          View
-                        </button>
-
-                        <button
-                          className="ui-button ui-button-secondary ui-button-small"
-                          onClick={() =>
-                            openEditModal(document)
-                          }
-                        >
-                          Edit
-                        </button>
-
-                        <button
-                          className="ui-button ui-button-danger ui-button-small"
-                          onClick={() =>
-                            handleDelete(document)
-                          }
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </>
+                  )
+                },
+              },
+              {
+                key: 'status',
+                label: 'Status',
+                sortable: true,
+                render: (document) => <Badge variant={getStatusVariant(document.status)}>{document.status}</Badge>,
+              },
+              {
+                key: 'actions',
+                label: 'Actions',
+                render: (document) => (
+                  <div className="table-actions">
+                    {document.status === 'Pending Verification' && (
+                      <Button size="small" loading={verifyingId === document._id} onClick={() => handleVerify(document)}>
+                        Verify
+                      </Button>
+                    )}
+                    <Button variant="secondary" size="small" onClick={() => setViewDocument(document)} aria-label={`View ${document.documentName}`}>
+                      View
+                    </Button>
+                    <Button variant="secondary" size="small" onClick={() => openEditModal(document)} aria-label={`Edit ${document.documentName}`}>
+                      Edit
+                    </Button>
+                    <Button variant="danger" size="small" onClick={() => handleDelete(document)} aria-label={`Delete ${document.documentName}`}>
+                      Delete
+                    </Button>
+                  </div>
+                ),
+              },
+            ]}
+          />
         )}
       </div>
 
@@ -583,9 +550,10 @@ function Documents() {
               </div>
 
               <div className="form-group">
-                <label>Document Name</label>
+                <label htmlFor="document-documentName">Document Name</label>
 
                 <input
+                  id="document-documentName"
                   name="documentName"
                   value={form.documentName}
                   onChange={handleChange}
@@ -595,9 +563,10 @@ function Documents() {
               </div>
 
               <div className="form-group">
-                <label>Document Type</label>
+                <label htmlFor="document-documentType">Document Type</label>
 
                 <select
+                  id="document-documentType"
                   name="documentType"
                   value={form.documentType}
                   onChange={handleChange}
@@ -611,9 +580,10 @@ function Documents() {
               </div>
 
               <div className="form-group">
-                <label>Status</label>
+                <label htmlFor="document-status">Status</label>
 
                 <select
+                  id="document-status"
                   name="status"
                   value={form.status}
                   onChange={handleChange}
@@ -627,9 +597,10 @@ function Documents() {
               </div>
 
               <div className="form-group">
-                <label>Issue Date</label>
+                <label htmlFor="document-issueDate">Issue Date</label>
 
                 <input
+                  id="document-issueDate"
                   type="date"
                   name="issueDate"
                   value={form.issueDate}
@@ -638,9 +609,10 @@ function Documents() {
               </div>
 
               <div className="form-group">
-                <label>Expiry Date</label>
+                <label htmlFor="document-expiryDate">Expiry Date</label>
 
                 <input
+                  id="document-expiryDate"
                   type="date"
                   name="expiryDate"
                   value={form.expiryDate}
@@ -649,9 +621,10 @@ function Documents() {
               </div>
 
               <div className="form-group">
-                <label>File Name</label>
+                <label htmlFor="document-fileName">File Name</label>
 
                 <input
+                  id="document-fileName"
                   name="fileName"
                   value={form.fileName}
                   onChange={handleChange}
@@ -660,9 +633,10 @@ function Documents() {
               </div>
 
               <div className="form-group">
-                <label>File URL</label>
+                <label htmlFor="document-fileUrl">File URL</label>
 
                 <input
+                  id="document-fileUrl"
                   name="fileUrl"
                   value={form.fileUrl}
                   onChange={handleChange}
@@ -672,9 +646,10 @@ function Documents() {
             </div>
 
             <div className="form-group">
-              <label>Notes</label>
+              <label htmlFor="document-notes">Notes</label>
 
               <textarea
+                  id="document-notes"
                 name="notes"
                 value={form.notes}
                 onChange={handleChange}
@@ -813,6 +788,29 @@ function Documents() {
 
               <strong>
                 {viewDocument.fileName || '—'}
+              </strong>
+            </div>
+
+            <div>
+              <span className="detail-label">
+                File link
+              </span>
+
+              <strong>
+                {safeFileUrl(viewDocument.fileUrl) ? (
+                  <a
+                    href={safeFileUrl(viewDocument.fileUrl)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Open {viewDocument.fileName || 'document'}
+                    <span className="visually-hidden"> (opens in a new tab)</span>
+                  </a>
+                ) : viewDocument.fileUrl ? (
+                  'Link is not a valid web address'
+                ) : (
+                  'No link saved'
+                )}
               </strong>
             </div>
           </div>

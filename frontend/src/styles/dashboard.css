@@ -8,195 +8,16 @@
    with other pages' styles.
 ========================================================= */
 
-.dashboard-page {
-  width: 100%;
-  max-width: var(--container-max-width);
-  margin: 0 auto;
-}
-
-
 /* =========================================================
    GREETING & SUMMARY
 ========================================================= */
 
-.dash-intro {
-  position: relative;
-  overflow: hidden;
-  margin-bottom: var(--space-6);
-  padding: var(--space-8);
-
-  background: var(--gradient-brand-soft);
-  border: var(--border-width-thin) solid var(--color-border);
-  border-radius: var(--radius-xl);
-}
-
 /* Decorative glow in the corner; never behind the text */
-.dash-intro::after {
-  content: '';
-  position: absolute;
-  top: -120px;
-  right: -80px;
-  width: 360px;
-  height: 360px;
-  background: var(--gradient-brand);
-  border-radius: 50%;
-  opacity: 0.12;
-  filter: blur(40px);
-  pointer-events: none;
-}
-
-.dash-eyebrow {
-  display: block;
-  margin-bottom: var(--space-2);
-  color: var(--color-on-primary-soft);
-  font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.dash-quick {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-5);
-}
-
-.dash-quick a {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: 36px;
-  padding: 6px 14px;
-
-  background: var(--color-surface);
-  color: var(--color-text);
-  border: var(--border-width-thin) solid var(--color-border);
-  border-radius: var(--radius-pill);
-  box-shadow: var(--shadow-level-2);
-
-  font-size: var(--font-size-body-sm);
-  font-weight: var(--font-weight-medium);
-  text-decoration: none;
-  transition: box-shadow var(--duration-fast) ease, border-color var(--duration-fast) ease;
-}
-
-.dash-quick a:hover {
-  border-color: var(--color-border-strong);
-  box-shadow: var(--shadow-level-5);
-}
-
-.dash-quick a:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.dash-quick svg {
-  color: var(--color-primary);
-}
-
-.dash-intro h1 {
-  margin: 0 0 var(--space-2);
-
-  color: var(--color-text);
-  font-size: var(--font-size-heading-sm);
-  line-height: var(--line-height-heading-sm);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: var(--letter-spacing-tight);
-}
-
-.dash-summary {
-  position: relative;
-  z-index: 1;
-  max-width: 64ch;
-  margin: 0;
-
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-body);
-  line-height: var(--line-height-body);
-}
-
 
 /* =========================================================
    CALLOUTS — "Needs your attention" and errors
    DesignMD light-blue card (§4 Cards & Containers)
 ========================================================= */
-
-.dash-callout {
-  display: flex;
-  gap: var(--space-3);
-
-  margin-bottom: var(--space-6);
-  padding: var(--card-padding);
-
-  background: var(--color-surface);
-  border: var(--border-width-thin) solid var(--color-border);
-  border-left: 3px solid var(--color-primary);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-level-2);
-}
-
-.dash-callout-icon {
-  flex-shrink: 0;
-  margin-top: 2px;
-  color: var(--color-primary);
-}
-
-.dash-callout h2 {
-  margin: 0;
-
-  color: var(--color-text);
-  font-size: var(--font-size-body);
-  line-height: var(--line-height-body);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: 0;
-}
-
-.dash-callout p {
-  margin: var(--space-1) 0 0;
-
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-body-sm);
-  line-height: var(--line-height-body-sm);
-}
-
-.dash-callout-error {
-  background: var(--color-error-soft);
-  border-left-color: var(--color-error);
-}
-
-.dash-callout-error .dash-callout-icon {
-  color: var(--color-error);
-}
-
-.dash-attention-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-6);
-
-  margin: var(--space-2) 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.dash-attention-list a {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-
-  color: var(--color-primary);
-  font-size: var(--font-size-body-sm);
-  line-height: var(--line-height-body-sm);
-  font-weight: var(--font-weight-medium);
-}
-
-.dash-attention-list a:hover {
-  color: var(--color-primary-hover);
-  text-decoration: underline;
-}
-
 
 /* =========================================================
    KEY NUMBERS — one strip divided by hairlines
@@ -208,87 +29,9 @@
    breakpoint, with no per-cell border rules.
 ========================================================= */
 
-.dash-metrics {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1px;
-
-  overflow: hidden;
-  margin-bottom: var(--space-6);
-
-  background: var(--color-border);
-  border: var(--border-width-thin) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-level-2);
-}
-
-.dash-metrics .ui-stat-card,
-.dash-metric-skeleton {
-  min-height: 0;
-  padding: var(--space-5) var(--space-6);
-
-  background: var(--color-surface);
-  border: 0;
-  border-radius: 0;
-}
-
-.dash-metrics .ui-stat-title {
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-body-sm);
-  line-height: var(--line-height-body-sm);
-  font-weight: var(--font-weight-medium);
-  letter-spacing: 0;
-  text-transform: none;
-}
-
-.dash-metrics .ui-stat-icon {
-  width: 32px;
-  height: 32px;
-
-  background: var(--color-primary-soft);
-  color: var(--color-on-primary-soft);
-  border-radius: var(--radius-md);
-}
-
-.dash-metrics .ui-stat-icon.warning {
-  background: var(--color-warning-soft);
-  color: var(--color-warning-text);
-}
-
-.dash-metrics .ui-stat-value {
-  margin-top: var(--space-3);
-
-  color: var(--color-text);
-  font-size: var(--font-size-heading-sm);
-  line-height: var(--line-height-heading-sm);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-tight);
-}
-
-.dash-metrics .ui-stat-description {
-  margin-top: var(--space-1);
-
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-body-sm);
-  line-height: var(--line-height-body-sm);
-}
-
-.dash-metrics .ui-stat-description.warning {
-  color: var(--color-text);
-  font-weight: var(--font-weight-medium);
-}
-
-
 /* =========================================================
    DETAIL PANELS
 ========================================================= */
-
-.dash-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-  gap: var(--space-6);
-  align-items: start;
-}
 
 .dash-stack {
   display: grid;
@@ -361,7 +104,6 @@
   font-weight: var(--font-weight-medium);
 }
 
-
 /* =========================================================
    RECENT EMPLOYEES
 ========================================================= */
@@ -395,7 +137,7 @@
   height: 36px;
 
   border-radius: var(--radius-round);
-  color: var(--color-white);
+  color: var(--color-on-primary);
 
   font-size: var(--font-size-body-sm);
   font-weight: var(--font-weight-semibold);
@@ -486,7 +228,6 @@
   background: var(--color-warning);
 }
 
-
 /* =========================================================
    DEPARTMENT BARS
 ========================================================= */
@@ -534,7 +275,6 @@
   color: var(--color-text-secondary);
   font-size: var(--font-size-caption);
 }
-
 
 /* =========================================================
    TASK STATUS
@@ -647,7 +387,6 @@
   color: var(--color-error);
 }
 
-
 /* =========================================================
    LOADING SKELETONS
    Grey shapes in place of content while data loads, so the
@@ -674,11 +413,6 @@
   height: 14px;
 }
 
-.dash-summary .dash-skeleton-line {
-  width: min(520px, 100%);
-  height: 20px;
-}
-
 .dash-person .dash-skeleton-line {
   grid-column: 2 / -1;
   width: 60%;
@@ -697,17 +431,6 @@
   border-radius: var(--radius-pill);
 }
 
-.dash-skeleton-label {
-  width: 40%;
-  height: 14px;
-}
-
-.dash-skeleton-value {
-  width: 50%;
-  height: 32px;
-  margin-top: var(--space-3);
-}
-
 @keyframes dash-shimmer {
   from {
     background-position: 100% 0;
@@ -724,49 +447,16 @@
   }
 }
 
-
 /* =========================================================
    RESPONSIVE  (§8 breakpoints)
 ========================================================= */
 
 /* Tablet: panels stack, numbers go 2 × 2 */
-@media (max-width: 1023px) {
-  .dash-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .dash-metrics {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 
 /* Mobile: one column, smaller heading, larger tap targets */
 @media (max-width: 639px) {
-  .dash-intro {
-    margin-bottom: var(--space-5);
-    padding: var(--space-5) var(--space-4);
-    border-radius: var(--radius-lg);
-  }
-
-  .dash-quick a {
-    min-height: var(--touch-target-min);
-  }
 
   .dash-panel {
-    padding: var(--space-4);
-  }
-
-  .dash-intro h1 {
-    font-size: 26px;      /* Heading SM −20% (§3, §8) */
-    line-height: 32px;
-  }
-
-  .dash-metrics {
-    grid-template-columns: 1fr;
-  }
-
-  .dash-metrics > .ui-stat-card,
-  .dash-metrics > .dash-metric-skeleton {
     padding: var(--space-4);
   }
 

@@ -94,29 +94,52 @@ export async function updateOffboarding(id, input = {}) {
  * List / one record. Assets handed over after offboarding started
  * are added to open checklists as new "return" items.
  */
-async function withCurrentAssets(record) {
-  if (record.status === 'Completed') return record
+/*
+ * One Asset query for all open records (not one per record), and one
+ * bulk write for the records that gained an item. Each write only
+ * touches a record whose items have not changed since it was read,
+ * so it cannot overwrite a tick saved in the meantime.
+ */
+async function withCurrentAssets(records) {
+  const open = records.filter((record) => record.status !== 'Completed')
+  if (open.length === 0) return records
 
-  const assets = await Asset.find({ employeeId: record.employeeId }).lean()
-  const items = withAssetItems(record.items, assets)
-  if (items === record.items) return record
+  const assets = await Asset.find({ employeeId: { $in: [...new Set(open.map((r) => r.employeeId))] } }).lean()
+  const byEmployee = new Map()
+  for (const asset of assets) {
+    if (!byEmployee.has(asset.employeeId)) byEmployee.set(asset.employeeId, [])
+    byEmployee.get(asset.employeeId).push(asset)
+  }
 
-  return Offboarding.findByIdAndUpdate(
-    record._id,
-    { items, status: deriveOffboardingStatus(items) },
-    { returnDocument: 'after' },
-  ).lean()
+  const writes = []
+  const result = records.map((record) => {
+    if (record.status === 'Completed') return record
+    const items = withAssetItems(record.items, byEmployee.get(record.employeeId) || [])
+    if (items === record.items) return record
+    const status = deriveOffboardingStatus(items)
+    writes.push({
+      updateOne: {
+        filter: { _id: record._id, items: { $size: record.items.length }, status: { $ne: 'Completed' } },
+        update: { $set: { items, status } },
+      },
+    })
+    return { ...record, items, status }
+  })
+
+  if (writes.length) await Offboarding.bulkWrite(writes, { ordered: false })
+  return result
 }
 
 export async function listOffboardings() {
   const records = await Offboarding.find().sort({ lastWorkingDay: 1 }).lean()
-  return Promise.all(records.map(withCurrentAssets))
+  return withCurrentAssets(records)
 }
 
 export async function getOffboarding(id) {
   const record = await Offboarding.findById(id).lean()
   if (!record) throw new AppError(404, 'Offboarding record not found')
-  return withCurrentAssets(record)
+  const [current] = await withCurrentAssets([record])
+  return current
 }
 
 /*
@@ -159,14 +182,41 @@ export async function setItem(id, key, { done = true, condition, note = '' } = {
     patch.note = patch.note || `${payroll.month}: ₹${Number(payroll.net).toLocaleString('en-IN')} net (${payroll.breakdown?.payableDays ?? '?'} of ${payroll.breakdown?.workingDays ?? '?'} working days)`
   }
 
-  const items = before.items.map((entry) => (entry.key === key ? { ...entry, ...patch } : entry))
-  const status = deriveOffboardingStatus(items)
+  // Update only this one item, in place ($ = the matched item), and
+  // only if it is still in the state we read. Two people ticking
+  // different items at once no longer overwrite each other's tick.
+  const set = { 'items.$.done': Boolean(done), 'items.$.note': patch.note || '' }
+  const update = { $set: set }
+  if (done) set['items.$.doneAt'] = patch.doneAt
+  else update.$unset = { 'items.$.doneAt': 1 }
+  if (payrollId !== before.payrollId) set.payrollId = payrollId
 
-  const after = await Offboarding.findByIdAndUpdate(
-    id,
-    { items, status, payrollId },
-    { returnDocument: 'after', runValidators: true },
+  let after = await Offboarding.findOneAndUpdate(
+    { _id: id, status: { $ne: 'Completed' }, items: { $elemMatch: { key, done: !done } } },
+    update,
+    { returnDocument: 'after' },
   ).lean()
+
+  // Someone else changed this item (or finished the offboarding) first.
+  if (!after) return getOffboarding(id)
+
+  // Status follows the fresh checklist. Only the request that moves it
+  // to Completed (filter on the old status) runs the completion step.
+  const status = deriveOffboardingStatus(after.items)
+  let completedNow = false
+  if (status !== after.status) {
+    const moved = await Offboarding.findOneAndUpdate(
+      { _id: id, status: after.status },
+      { status },
+      { returnDocument: 'after' },
+    ).lean()
+    if (moved) {
+      after = moved
+      completedNow = status === 'Completed'
+    } else {
+      after = await Offboarding.findById(id).lean()
+    }
+  }
 
   publish({
     type: `offboarding.item-${done ? 'done' : 'reopened'}`,
@@ -179,7 +229,7 @@ export async function setItem(id, key, { done = true, condition, note = '' } = {
     notify: null,
   })
 
-  if (status === 'Completed') return completeOffboarding(after)
+  if (completedNow) return completeOffboarding(after)
   return after
 }
 

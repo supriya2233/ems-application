@@ -1,36 +1,10 @@
-import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-
-import { getDepartments } from '../../services/departmentService'
 
 const ROWS_TO_SHOW = 6
 
-function DepartmentOverview({ refreshKey = 0 }) {
-  const [departments, setDepartments] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    const loadDepartments = async () => {
-      try {
-        // `loading` starts as true; live refreshes update quietly.
-        setError('')
-
-        const data = await getDepartments()
-
-        setDepartments(data)
-      } catch (error) {
-        setError(
-          error.message ||
-            'Failed to load departments'
-        )
-      } finally {
-        setLoading(false)
-      }
-    }
-
-    loadDepartments()
-  }, [refreshKey])
+/* Headcount per department, from the dashboard data (departments.list). */
+function DepartmentOverview({ departments: list, loading = false, error = '' }) {
+  const departments = list || []
 
   // Largest departments first; bars are relative to the largest.
   const sortedDepartments = [...departments]

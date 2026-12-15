@@ -28,3 +28,17 @@ export function expiryInfo(expiryDate, today = todayKey()) {
   }
   return { state: 'valid', daysLeft, text: '' }
 }
+
+/*
+ * A stored file link, only if it is a plain web address. Blocks
+ * "javascript:" and other schemes before it is used as an href.
+ */
+export function safeFileUrl(value) {
+  if (!value) return ''
+  try {
+    const url = new URL(String(value).trim())
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : ''
+  } catch {
+    return ''
+  }
+}

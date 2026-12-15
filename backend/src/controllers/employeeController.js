@@ -1,4 +1,5 @@
 import Employee from '../models/Employee.js'
+import { findPage } from '../services/pagination.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { assignId } from '../services/idService.js'
 import { assertDepartmentExists, propagateEmployeeChange } from '../services/employeeLink.js'
@@ -6,45 +7,26 @@ import { getEmployeeOverview } from '../services/employeeOverview.js'
 import { publishChange } from '../services/activity.js'
 
 export const getEmployees = async (req, res) => {
-  try {
-    const employees = await Employee.find().sort({ createdAt: -1 })
-
-    res.status(200).json({
-      success: true,
-      count: employees.length,
-      data: employees,
-    })
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch employees',
-      error: error.message,
-    })
-  }
+  res.status(200).json({
+    success: true,
+    ...(await findPage(Employee, {}, { createdAt: -1 }, req.query)),
+  })
 }
 
 export const getEmployeeById = async (req, res) => {
-  try {
-    const employee = await Employee.findById(req.params.id)
+  const employee = await Employee.findById(req.params.id)
 
-    if (!employee) {
-      return res.status(404).json({
-        success: false,
-        message: 'Employee not found',
-      })
-    }
-
-    res.status(200).json({
-      success: true,
-      data: employee,
-    })
-  } catch (error) {
-    res.status(500).json({
+  if (!employee) {
+    return res.status(404).json({
       success: false,
-      message: 'Failed to fetch employee',
-      error: error.message,
+      message: 'Employee not found',
     })
   }
+
+  res.status(200).json({
+    success: true,
+    data: employee,
+  })
 }
 
 export const createEmployee = async (req, res) => {
@@ -113,27 +95,19 @@ export const getEmployeeOverviewHandler = async (req, res) => {
 }
 
 export const deleteEmployee = async (req, res) => {
-  try {
-    const employee = await Employee.findByIdAndDelete(req.params.id)
+  const employee = await Employee.findByIdAndDelete(req.params.id)
 
-    if (!employee) {
-      return res.status(404).json({
-        success: false,
-        message: 'Employee not found',
-      })
-    }
-
-    publishChange('employees', 'deleted', employee, null)
-
-    res.status(200).json({
-      success: true,
-      message: 'Employee deleted successfully',
-    })
-  } catch (error) {
-    res.status(500).json({
+  if (!employee) {
+    return res.status(404).json({
       success: false,
-      message: 'Failed to delete employee',
-      error: error.message,
+      message: 'Employee not found',
     })
   }
+
+  publishChange('employees', 'deleted', employee, null)
+
+  res.status(200).json({
+    success: true,
+    message: 'Employee deleted successfully',
+  })
 }

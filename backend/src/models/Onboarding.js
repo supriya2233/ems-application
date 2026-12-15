@@ -107,6 +107,11 @@ const onboardingSchema = new mongoose.Schema(
   { timestamps: true },
 )
 
+// Indexes for the fields lists are filtered and sorted by.
+onboardingSchema.index({ employeeId: 1 })
+onboardingSchema.index({ status: 1 })
+onboardingSchema.index({ createdAt: -1 })
+
 const Onboarding = mongoose.model('Onboarding', onboardingSchema)
 
 export default Onboarding

@@ -86,6 +86,13 @@ const payrollSchema = new mongoose.Schema(
   },
 )
 
+// One payslip per person per month. The database enforces it, so two
+// "Generate" clicks (or Generate racing a final settlement) cannot
+// both insert a record.
+payrollSchema.index({ employeeId: 1, month: 1 }, { unique: true })
+payrollSchema.index({ month: 1, status: 1 })
+payrollSchema.index({ createdAt: -1 })
+
 const Payroll = mongoose.model(
   'Payroll',
   payrollSchema,

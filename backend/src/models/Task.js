@@ -63,6 +63,11 @@ const taskSchema = new mongoose.Schema(
   },
 )
 
+// Indexes for the fields lists are filtered and sorted by.
+taskSchema.index({ status: 1, dueDate: 1 })
+
+taskSchema.index({ createdAt: -1 })
+
 const Task = mongoose.model('Task', taskSchema)
 
 export default Task

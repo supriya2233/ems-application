@@ -28,7 +28,12 @@ function LeaveBalances({ balances = [], compact = false, highlight }) {
             <span className="leave-balance-type">{balance.type}</span>
 
             <span className={`leave-balance-value ${isLow ? 'leave-balance-low' : ''}`}>
-              {limited ? (
+              {limited && balance.remaining < 0 ? (
+                // Over the allowance: say so instead of "-3 left".
+                <>
+                  <strong>{-balance.remaining}</strong> over the {balance.allowance}-day allowance
+                </>
+              ) : limited ? (
                 <>
                   <strong>{balance.remaining}</strong> of {balance.allowance} left
                 </>
@@ -43,7 +48,11 @@ function LeaveBalances({ balances = [], compact = false, highlight }) {
               <span
                 className="leave-balance-bar"
                 role="img"
-                aria-label={`${balance.used} used, ${balance.pending} pending, ${balance.remaining} left`}
+                aria-label={
+                  balance.remaining < 0
+                    ? `${balance.used} used, ${balance.pending} pending, ${-balance.remaining} over the allowance`
+                    : `${balance.used} used, ${balance.pending} pending, ${balance.remaining} left`
+                }
               >
                 <span className="leave-balance-used" style={{ width: `${usedShare * 100}%` }} />
                 <span className="leave-balance-pending" style={{ width: `${pendingShare * 100}%` }} />

@@ -141,13 +141,26 @@ function Offboarding() {
       return
     }
 
-    // The last item finishes everything, so say what will happen.
+    // Ticks with side effects ask first, saying what will happen.
     const remaining = record.items.filter((entry) => !entry.done && entry.key !== item.key).length
-    if (done && remaining === 0) {
+    const isLast = done && remaining === 0
+    const isSettlement = done && item.kind === 'settlement'
+
+    if (isLast || isSettlement) {
+      const parts = []
+      if (isSettlement) {
+        parts.push(
+          `This creates ${record.employeeName}’s final, pro-rated payroll record for the month of their last working day (or updates it if it isn’t processed yet).`,
+        )
+      }
+      if (isLast) {
+        parts.push('It is the last item: they will be set to Inactive, and any asset still with them goes back to stock.')
+      }
+
       const ok = await confirm({
-        title: `Finish offboarding ${record.employeeName}?`,
-        message: 'This is the last item. They will be set to Inactive, and any asset still with them goes back to stock.',
-        confirmLabel: 'Finish offboarding',
+        title: isLast ? `Finish offboarding ${record.employeeName}?` : 'Create the final settlement?',
+        message: parts.join(' '),
+        confirmLabel: isLast ? 'Finish offboarding' : 'Create settlement',
       })
       if (!ok) return
     }

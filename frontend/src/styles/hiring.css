@@ -243,7 +243,7 @@
   width: 32px;
   height: 32px;
   border-radius: var(--radius-round);
-  color: var(--color-white);
+  color: var(--color-on-primary);
   font-size: var(--font-size-caption);
   font-weight: var(--font-weight-semibold);
 }
@@ -608,5 +608,17 @@
 
   .asset-history-list li {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Phones: the view switch spans the toolbar, buttons share the width. */
+@media (max-width: 760px) {
+  .view-toggle {
+    width: 100%;
+  }
+
+  .view-toggle button {
+    flex: 1;
+    justify-content: center;
   }
 }

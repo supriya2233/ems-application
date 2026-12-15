@@ -83,19 +83,38 @@ export async function setStep(id, step, { done = true, assetId } = {}) {
     throw new AppError(400, `Unknown onboarding step "${step}"`)
   }
 
-  const before = await Onboarding.findById(id).lean()
+  let before = await Onboarding.findById(id).lean()
   if (!before) throw new AppError(404, 'Onboarding record not found')
 
-  const body = { [step]: Boolean(done) }
-
-  if (step === 'equipment' && done && assetId) {
+  if (step === 'equipment' && done && assetId && before.equipmentAssetId !== assetId) {
     await assignAsset(assetId, { employeeId: before.employeeId, note: 'Handed over during onboarding' })
-    body.equipmentAssetId = assetId
   }
 
-  prepareOnboarding(body, before)
+  // The status and completion times are worked out from the record as
+  // read. Save only if nobody changed it since (same updatedAt), else
+  // re-read and work it out again, so two ticks at the same moment
+  // don't overwrite each other.
+  let after = null
+  for (let attempt = 0; attempt < 5 && !after; attempt += 1) {
+    if (attempt > 0) {
+      before = await Onboarding.findById(id).lean()
+      if (!before) throw new AppError(404, 'Onboarding record not found')
+    }
 
-  const after = await Onboarding.findByIdAndUpdate(id, body, { returnDocument: 'after', runValidators: true }).lean()
+    const body = { [step]: Boolean(done) }
+    if (step === 'equipment' && done && assetId) body.equipmentAssetId = assetId
+    prepareOnboarding(body, before)
+
+    after = await Onboarding.findOneAndUpdate(
+      { _id: id, updatedAt: before.updatedAt },
+      body,
+      { returnDocument: 'after', runValidators: true },
+    ).lean()
+  }
+
+  if (!after) {
+    throw new AppError(409, 'This onboarding record is being changed by someone else. Refresh and try again.')
+  }
 
   // One activity line per tick; the status line only when it changes
   // (the welcome notification below covers "completed").
@@ -139,7 +158,13 @@ export async function notifyOverdueSteps(today = startOfToday()) {
   for (const { record, step } of overdue) {
     if ((record.overdueNotified || []).includes(step.key)) continue
 
-    await Onboarding.updateOne({ _id: record._id }, { $addToSet: { overdueNotified: step.key } })
+    // Claim the reminder first: if two servers (or two runs) race,
+    // only the one that adds the key sends the notification.
+    const claimed = await Onboarding.updateOne(
+      { _id: record._id, overdueNotified: { $ne: step.key } },
+      { $addToSet: { overdueNotified: step.key } },
+    )
+    if (claimed.modifiedCount === 0) continue
 
     publish({
       actor: 'System',

@@ -71,6 +71,19 @@ export async function hireCandidate(candidateId, input) {
     throw new AppError(409, `An employee with the email ${details.email} already exists`)
   }
 
+  // Claim the candidate atomically (Selected → Hired in one update).
+  // Two Hire clicks racing each other: only one matches the filter,
+  // the other gets null and stops here before creating anything.
+  const claimedAt = new Date()
+  const claimed = await Recruitment.findOneAndUpdate(
+    { _id: candidate._id, status: 'Selected' },
+    { status: 'Hired', hiredAt: claimedAt },
+    { returnDocument: 'after' },
+  ).lean()
+  if (!claimed) {
+    throw new AppError(409, `${candidate.candidateName} is already being hired or has changed status. Refresh and try again.`)
+  }
+
   let employee = null
   let onboarding = null
 
@@ -96,7 +109,7 @@ export async function hireCandidate(candidateId, input) {
     // 3. Candidate
     const hiredCandidate = await Recruitment.findByIdAndUpdate(
       candidate._id,
-      { status: 'Hired', employeeId: employee.employeeId, hiredAt: new Date() },
+      { employeeId: employee.employeeId },
       { returnDocument: 'after' },
     ).lean()
 
@@ -121,9 +134,17 @@ export async function hireCandidate(candidateId, input) {
 
     return { employee: employee.toObject(), onboarding: onboarding.toObject(), candidate: hiredCandidate }
   } catch (error) {
-    // Undo what was created so nothing is left half-done.
+    // Undo every step, newest first, so nothing is left half-done:
+    // the candidate goes back to Selected and can be hired again.
     if (onboarding) await Onboarding.deleteOne({ _id: onboarding._id }).catch(() => {})
     if (employee) await Employee.deleteOne({ _id: employee._id }).catch(() => {})
+    await Recruitment.updateOne(
+      { _id: candidate._id, status: 'Hired', hiredAt: claimedAt },
+      { status: 'Selected', employeeId: '', $unset: { hiredAt: 1 } },
+    ).catch((undoError) => console.error('[hire] could not reset candidate:', undoError.message))
+    if (error.code === 11000 && error.keyValue?.email) {
+      throw new AppError(409, `An employee with the email ${details.email} already exists`)
+    }
     throw error
   }
 }

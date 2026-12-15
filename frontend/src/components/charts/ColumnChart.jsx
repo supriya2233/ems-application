@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import ChartTooltip from './ChartTooltip'
-import { formatCompact, niceTicks, useElementWidth } from '../../utils/charts'
+import { formatCompact, niceTicks, useChartPointer, useElementWidth } from '../../utils/charts'
 
 const PAD = { top: 12, right: 8, bottom: 28, left: 40 }
 
@@ -22,6 +22,7 @@ const roundedTop = (x, y, w, h, r = 4) => {
 function ColumnChart({ data, series, stacked = false, format = String, height = 220, label }) {
   const [ref, width] = useElementWidth()
   const [hover, setHover] = useState(null)
+  const pointer = useChartPointer(data.length, setHover, label)
 
   const plotW = Math.max(width - PAD.left - PAD.right, 0)
   const plotH = height - PAD.top - PAD.bottom
@@ -43,9 +44,9 @@ function ColumnChart({ data, series, stacked = false, format = String, height = 
   const labelEvery = band < 44 ? 2 : 1
 
   return (
-    <div className="chart" ref={ref} onMouseLeave={() => setHover(null)}>
+    <div className="chart" ref={ref} onMouseLeave={() => setHover(null)} {...pointer}>
       {width > 0 && (
-        <svg width={width} height={height} role="img" aria-label={label}>
+        <svg width={width} height={height} aria-hidden="true">
           {ticks.map((tick) => (
             <g key={tick}>
               <line
@@ -112,6 +113,7 @@ function ColumnChart({ data, series, stacked = false, format = String, height = 
                   height={plotH}
                   fill="transparent"
                   onMouseEnter={() => setHover(index)}
+                  onPointerDown={() => setHover(index)}
                 />
               </g>
             )
@@ -120,6 +122,12 @@ function ColumnChart({ data, series, stacked = false, format = String, height = 
           <line className="chart-baseline" x1={PAD.left} x2={width - PAD.right} y1={yOf(0)} y2={yOf(0)} />
         </svg>
       )}
+
+      <p className="visually-hidden" aria-live="polite">
+        {hover !== null && data[hover]
+          ? `${data[hover].longLabel || data[hover].label}: ${series.map((s) => `${s.label} ${format(data[hover][s.key] || 0)}`).join(', ')}`
+          : ''}
+      </p>
 
       {hover !== null && data[hover] && (
         <ChartTooltip
