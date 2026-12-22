@@ -1,4 +1,5 @@
 import express from 'express'
+import { allow } from '../middleware/auth.js'
 import {
   getNotifications,
   markAllNotificationsRead,
@@ -7,9 +8,9 @@ import {
 
 const router = express.Router()
 
-router.get('/', getNotifications)
+router.get('/', allow('notifications.read'), getNotifications)
 // "read-all" must come before "/:id/..." style routes that could match it.
-router.patch('/read-all', markAllNotificationsRead)
-router.patch('/:id/read', markNotificationRead)
+router.patch('/read-all', allow('notifications.read'), markAllNotificationsRead)
+router.patch('/:id/read', allow('notifications.read'), markNotificationRead)
 
 export default router

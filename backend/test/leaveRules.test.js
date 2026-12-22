@@ -2,7 +2,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 
 import {
-  balanceWarning,
   calculateBalances,
   countWorkingDays,
   dayKey,
@@ -11,6 +10,7 @@ import {
   listDays,
   rangesOverlap,
   workingDates,
+  decisionProblem,
 } from '../src/services/leaveRules.js'
 
 const weekdays = { workingDays: [1, 2, 3, 4, 5], holidays: [] }
@@ -73,15 +73,8 @@ test('balances: approved is used, pending is shown, unpaid has no limit', () => 
   const casual = balances.find((b) => b.type === 'Casual')
   const unpaid = balances.find((b) => b.type === 'Unpaid')
 
-  assert.deepEqual(casual, { type: 'Casual', allowance: 12, used: 2, pending: 1, remaining: 10 })
-  assert.deepEqual(unpaid, { type: 'Unpaid', allowance: null, used: 5, pending: 0, remaining: null })
-})
-
-test('balance warning only when a request goes over', () => {
-  const balance = { type: 'Casual', allowance: 12, used: 10, pending: 1, remaining: 2 }
-  assert.equal(balanceWarning(balance, 1), '')
-  assert.match(balanceWarning(balance, 3), /2 days over Casual leave balance/)
-  assert.equal(balanceWarning({ type: 'Unpaid', remaining: null }, 30), '')
+  assert.deepEqual(casual, { type: 'Casual', allowance: 12, used: 2, pending: 1, unpaid: 0, remaining: 10 })
+  assert.deepEqual(unpaid, { type: 'Unpaid', allowance: null, used: 5, pending: 0, unpaid: 0, remaining: null })
 })
 
 test('coverage names colleagues already off at the same time', () => {
@@ -98,4 +91,43 @@ test('coverage names colleagues already off at the same time', () => {
   assert.equal(coverage.message, '2 of 3 Design team members are already off during this time (Arjun, Priya).')
 
   assert.equal(describeCoverage(leave, members, []).message, '')
+})
+
+// ---------- approve / reject / cancel (decisionProblem) ----------
+
+const TODAY = new Date(2026, 10, 16, 10) // 16 Nov 2026, local time
+const pendingLeave = { status: 'Pending', to: '2026-11-20' }
+
+test('approve and reject: only while pending', () => {
+  const asManager = { canDecide: true, today: TODAY }
+  assert.equal(decisionProblem(pendingLeave, 'approve', asManager), '')
+  assert.equal(decisionProblem(pendingLeave, 'reject', asManager), '')
+  assert.match(decisionProblem({ status: 'Approved', to: '2026-11-20' }, 'approve', asManager), /Approved/)
+  assert.match(decisionProblem({ status: 'Cancelled', to: '2026-11-20' }, 'reject', asManager), /Cancelled/)
+})
+
+test('cancel: pending, or approved leave that has not ended', () => {
+  const asManager = { canDecide: true, today: TODAY }
+  assert.equal(decisionProblem(pendingLeave, 'cancel', asManager), '')
+  assert.equal(decisionProblem({ status: 'Approved', to: '2026-11-16' }, 'cancel', asManager), '') // ends today
+  assert.match(decisionProblem({ status: 'Approved', to: '2026-11-13' }, 'cancel', asManager), /already ended/)
+  assert.match(decisionProblem({ status: 'Rejected', to: '2026-11-20' }, 'cancel', asManager), /Rejected/)
+})
+
+test('an employee may only withdraw their own pending request', () => {
+  const own = { canDecide: false, isOwn: true, today: TODAY }
+  assert.equal(decisionProblem(pendingLeave, 'cancel', own), '')
+  assert.match(decisionProblem(pendingLeave, 'approve', own), /manager or admin/)
+  assert.match(decisionProblem({ status: 'Approved', to: '2026-11-20' }, 'cancel', own), /manager or admin/)
+  assert.match(decisionProblem(pendingLeave, 'cancel', { canDecide: false, isOwn: false }), /your own/)
+})
+
+test('a manager can’t decide on their own leave; an admin can', () => {
+  assert.match(decisionProblem(pendingLeave, 'approve', { canDecide: true, isOwn: true }), /your own leave/)
+  assert.equal(decisionProblem(pendingLeave, 'approve', { canDecide: true, isOwn: true, isAdmin: true }), '')
+  assert.equal(decisionProblem(pendingLeave, 'cancel', { canDecide: true, isOwn: true }), '') // withdrawing is fine
+})
+
+test('unknown decisions are refused', () => {
+  assert.match(decisionProblem(pendingLeave, 'escalate', { canDecide: true }), /Unknown action/)
 })

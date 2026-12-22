@@ -11,7 +11,7 @@ const activityLogSchema = new mongoose.Schema(
     module: { type: String, required: true, index: true },
     action: { type: String, required: true },
     summary: { type: String, required: true },
-    actor: { type: String, default: 'Administrator' },
+    actor: { type: String, default: 'System' },
     employeeId: { type: String, default: '', index: true },
     entityId: { type: String, default: '' },
     link: { type: String, default: '' },

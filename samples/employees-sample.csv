@@ -1,0 +1,51 @@
+name,email,role,department,joiningDate,phone,employmentType,manager
+Saurabh Qureshi,saurabh.qureshi@acme-demo.in,Account Executive,Sales,2018-01-29,93814 47712,Full-time,Rajesh Reddy
+Harini Fernandes,harini.fernandes@acme-demo.in,Mobile Developer,Engineering,2018-06-05,92655 72162,Full-time,Meghna Srinivasan
+Gaurav Chopra,gaurav.chopra@acme-demo.in,Frontend Engineer,Engineering,2018-09-19,98971 39530,Contract,Arjun Mehta
+Pranav Khan,pranav.khan@acme-demo.in,Senior Software Engineer,Engineering,2018-09-22,98176 90558,Full-time,Meghna Srinivasan
+Chetan Venkatesh,chetan.venkatesh@acme-demo.in,Procurement Executive,Operations,2019-02-08,96101 85993,Full-time,Vikram Singh
+Tarun Bhat,tarun.bhat@acme-demo.in,Accountant,Finance,2019-03-17,91033 58582,Full-time,Meera Pillai
+Bhavna Malhotra,bhavna.malhotra@acme-demo.in,Data Engineer,Engineering,2019-04-08,92806 29130,Full-time,Meghna Srinivasan
+Rachana Krishnan,rachana.krishnan@acme-demo.in,Accountant,Finance,2019-05-18,92103 11078,Full-time,Meera Pillai
+Lakshmi Srinivasan,lakshmi.srinivasan@acme-demo.in,Mobile Developer,Engineering,2019-06-08,94550 55337,Contract,Arjun Mehta
+Smita Saxena,smita.saxena@acme-demo.in,Data Engineer,Engineering,2019-11-13,94124 14516,Part-time,Meghna Srinivasan
+Mohit Mishra,mohit.mishra@acme-demo.in,HR Generalist,Human Resources,2020-03-14,95678 65069,Full-time,Aditi Patel
+Anjali Khan,anjali.khan@acme-demo.in,Procurement Executive,Operations,2020-08-07,94852 48536,Full-time,Vikram Singh
+Aditi Chatterjee,aditi.chatterjee@acme-demo.in,Accountant,Finance,2020-12-27,92077 52647,Full-time,Meera Pillai
+Yash Venkatesh,yash.venkatesh@acme-demo.in,Key Account Manager,Sales,2021-08-02,95857 70123,Full-time,Rohan Das
+Ritu Saxena,ritu.saxena@acme-demo.in,Operations Team Lead,Operations,2021-08-08,97450 97103,Full-time,Vikram Singh
+Bhavna Banerjee,bhavna.banerjee@acme-demo.in,HR Executive,Human Resources,2021-09-08,95667 45541,Full-time,Neha Kapoor
+Lakshmi Dutta,lakshmi.dutta@acme-demo.in,Frontend Engineer,Engineering,2022-01-17,98505 76310,Full-time,Arjun Mehta
+Sanjana Patel,sanjana.patel@acme-demo.in,Data Engineer,Engineering,2022-03-10,94713 83799,Full-time,Meghna Srinivasan
+Meghna Srinivasan,meghna.srinivasan@acme-demo.in,Engineering Team Lead,Engineering,2022-08-05,92796 57367,Full-time,Arjun Mehta
+Aditi Khan,aditi.khan@acme-demo.in,Accountant,Finance,2022-08-28,98908 96138,Full-time,Meera Pillai
+Anil Srinivasan,anil.srinivasan@acme-demo.in,Data Engineer,Engineering,2022-10-30,96953 25092,Full-time,Arjun Mehta
+Devika Bhat,devika.bhat@acme-demo.in,Frontend Engineer,Engineering,2022-12-15,98307 73377,Full-time,Meghna Srinivasan
+Pallavi Menon,pallavi.menon@acme-demo.in,Office Administrator,Operations,2023-03-14,92370 35795,Part-time,Vikram Singh
+Aditi Jain,aditi.jain@acme-demo.in,Product Designer,Design,2023-06-02,94797 64937,Full-time,Nandini Dutta
+Devika Srinivasan,devika.srinivasan@acme-demo.in,Backend Engineer,Engineering,2023-08-02,97846 54758,Full-time,Arjun Mehta
+Pooja Reddy,pooja.reddy@acme-demo.in,Key Account Manager,Sales,2023-11-21,93185 32966,Full-time,Rajesh Reddy
+Aditi Trivedi,aditi.trivedi@acme-demo.in,Frontend Engineer,Engineering,2023-12-16,,Full-time,Meghna Srinivasan
+Aditi Patel,aditi.patel@acme-demo.in,HR Team Lead,Human Resources,2024-01-08,92957 76132,Full-time,Neha Kapoor
+Suresh Fernandes,suresh.fernandes@acme-demo.in,Sales Development Rep,Sales,2024-01-15,95742 50745,Contract,Rajesh Reddy
+Nandini Dutta,nandini.dutta@acme-demo.in,Design Team Lead,Design,2024-01-16,91033 32304,Full-time,Kavya Iyer
+Meghna Yadav,meghna.yadav@acme-demo.in,Senior Software Engineer,Engineering,2024-01-22,94934 18359,Full-time,Meghna Srinivasan
+Rajesh Reddy,rajesh.reddy@acme-demo.in,Sales Team Lead,Sales,2024-03-17,95289 31606,Full-time,Rohan Das
+Saurabh Gill,saurabh.gill@acme-demo.in,Office Administrator,Operations,2024-06-20,93140 25014,Contract,Ritu Saxena
+Anjali Rao,anjali.rao@acme-demo.in,UX Researcher,Design,2024-08-18,,Full-time,Nandini Dutta
+Mary Trivedi,mary.trivedi@acme-demo.in,Financial Analyst,Finance,2024-10-16,95500 90882,Full-time,Meera Pillai
+Chetan Dutta,chetan.dutta@acme-demo.in,Account Executive,Sales,2024-10-22,94060 32440,Full-time,Rohan Das
+Tarun Yadav,tarun.yadav@acme-demo.in,Accountant,Finance,2024-11-27,,Full-time,Meera Pillai
+Rajesh Gill,rajesh.gill@acme-demo.in,Account Executive,Sales,2025-02-15,96640 45436,Full-time,Rohan Das
+Rajesh Banerjee,rajesh.banerjee@acme-demo.in,Software Engineer,Engineering,2025-10-09,96482 58841,Part-time,Arjun Mehta
+Harsh Rao,harsh.rao@acme-demo.in,Account Executive,Sales,2025-11-07,98013 57339,Part-time,Rajesh Reddy
+Aarav Yadav,aarav.yadav@acme-demo.in,IT Support Engineer Intern,Operations,2026-06-01,98591 51554,Intern,Vikram Singh
+Yash Chopra,yash.chopra@acme-demo.in,Product Designer Intern,Design,2026-06-19,95382 79736,Intern,Nandini Dutta
+Pooja Menon,pooja.menon@acme-demo.in,Product Designer Intern,Design,2026-06-29,93525 39505,Intern,Kavya Iyer
+Sachin Rao,sachin.rao@acme-demo.in,Senior Software Engineer Intern,Engineering,2026-07-15,92423 61648,Intern,Meghna Srinivasan
+Mohit Menon,mohit.menon@acme-demo.in,IT Support Engineer Intern,Operations,2026-08-03,99018 77307,Intern,Vikram Singh
+Sachin Khan,sachin.khan@acme-demo.in,Procurement Executive,Operations,2026-08-08,96135 28858,Part-time,Ritu Saxena
+Ritu Dutta,ritu.dutta@acme-demo.in,Software Engineer Intern,Engineering,2026-08-11,,Intern,Meghna Srinivasan
+Sanjana Trivedi,sanjana.trivedi@acme-demo.in,IT Support Engineer Intern,Operations,2026-09-11,,Intern,Vikram Singh
+Anjali Menon,anjali.menon@acme-demo.in,UX Researcher Intern,Design,2026-09-30,93529 84336,Intern,Nandini Dutta
+Rachana Shetty,rachana.shetty@acme-demo.in,Procurement Executive Intern,Operations,2026-10-14,96373 12242,Intern,Vikram Singh

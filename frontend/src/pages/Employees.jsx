@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { LayoutGrid, List, Network, Plus, Users } from 'lucide-react'
+import { Download, FileUp, LayoutGrid, List, Network, Plus, Users } from 'lucide-react'
 
 import Badge from '../components/common/Badge'
 import Button from '../components/common/Button'
@@ -13,17 +13,20 @@ import { useConfirm, useToast } from '../components/common/feedbackContext'
 import { useLiveRefresh } from '../components/live/liveEventsContext'
 import { getDepartments } from '../services/departmentService'
 import {
+  archiveEmployee,
   createEmployee,
   deleteEmployee,
   getEmployees,
   updateEmployee,
 } from '../services/employeeService'
+import { useAuth } from '../components/auth/authContext'
+import ImportEmployeesModal from '../components/employees/ImportEmployeesModal'
+import { EMPLOYEE_CSV_HEADINGS, downloadCsv, employeeCsvRow } from '../utils/csv'
 import { getAvatarColor, getInitials } from '../utils/avatar'
 import { todayKey } from '../utils/leave'
 import { buildReportingTree } from '../utils/orgChart'
 
 const EMPLOYMENT_TYPES = ['Full-time', 'Part-time', 'Contract', 'Intern']
-const EMPLOYEE_STATUSES = ['Active', 'Onboarding', 'On Leave', 'Inactive']
 
 // Status filter chips: [value, label]. "All" first.
 const STATUS_FILTERS = [
@@ -101,6 +104,7 @@ function OrgTree({ people, showDepartment }) {
 function Employees() {
   const toast = useToast()
   const confirm = useConfirm()
+  const canEdit = useAuth().can('employees.write')
 
   const [employees, setEmployees] = useState([])
   const [departmentNames, setDepartmentNames] = useState([])
@@ -115,14 +119,17 @@ function Employees() {
   // form: null (closed) or { mode: 'add' | 'edit', values }
   const [form, setForm] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [importing, setImporting] = useState(false)
+  // Bumped after an import: this tab's own live events don't refresh it.
+  const [reloadKey, setReloadKey] = useState(0)
   const [searchParams, setSearchParams] = useSearchParams()
 
   useEffect(() => {
     if (searchParams.get('action') === 'add') {
-      setForm({ mode: 'add', values: emptyEmployee })
+      if (canEdit) setForm({ mode: 'add', values: emptyEmployee })
       setSearchParams({}, { replace: true })
     }
-  }, [searchParams, setSearchParams])
+  }, [searchParams, setSearchParams, canEdit])
 
   // Another tab adding or editing someone reloads the list.
   const refreshKey = useLiveRefresh(['employees', 'departments'])
@@ -147,7 +154,7 @@ function Employees() {
     return () => {
       ignore = true
     }
-  }, [refreshKey])
+  }, [refreshKey, reloadKey])
 
   const changeView = (next) => {
     setView(next)
@@ -235,7 +242,11 @@ function Employees() {
         setEmployees((current) => [created, ...current])
         toast.success(`${created.name} added as ${created.employeeId}`)
       } else {
-        const updated = await updateEmployee(form.values._id, form.values)
+        // Status isn't sent: it follows onboarding, leave and offboarding
+        // (or Archive), and the server ignores it anyway.
+        // eslint-disable-next-line no-unused-vars
+        const { status: _status, ...changes } = form.values
+        const updated = await updateEmployee(form.values._id, changes)
         setEmployees((current) => current.map((employee) => (employee._id === updated._id ? updated : employee)))
         toast.success(`${updated.name} updated`)
       }
@@ -247,10 +258,15 @@ function Employees() {
     }
   }
 
+  /*
+   * Delete only works for a record with no history (added by
+   * mistake). Anyone with leave, payslips, assets... is archived
+   * instead, so the server answers HAS_HISTORY and we offer that.
+   */
   const handleDelete = async (employee) => {
     const ok = await confirm({
       title: `Delete ${employee.name}?`,
-      message: 'This removes the employee record and cannot be undone. To record someone leaving, use Start offboarding on their profile instead.',
+      message: 'Only a record with no history (added by mistake) can be deleted. To record someone leaving, use Start offboarding on their profile instead.',
       confirmLabel: 'Delete employee',
       tone: 'danger',
     })
@@ -261,11 +277,27 @@ function Employees() {
       setEmployees((current) => current.filter((item) => item._id !== employee._id))
       toast.success('Employee deleted')
     } catch (err) {
-      toast.error(err.message || 'Could not delete the employee')
+      if (err.code !== 'HAS_HISTORY') {
+        toast.error(err.message || 'Could not delete the employee')
+        return
+      }
+      const archive = await confirm({
+        title: `Archive ${employee.name} instead?`,
+        message: `${err.message} Their login, if any, is switched off. You can restore them from their profile.`,
+        confirmLabel: 'Archive',
+      })
+      if (!archive) return
+      try {
+        const archived = await archiveEmployee(employee._id)
+        setEmployees((current) => current.map((item) => (item._id === archived._id ? archived : item)))
+        toast.success(`${archived.name} archived`)
+      } catch (archiveError) {
+        toast.error(archiveError.message || 'Could not archive the employee')
+      }
     }
   }
 
-  const actions = (employee) => (
+  const actions = (employee) => canEdit && (
     <div className="table-actions">
       <Button size="small" variant="secondary" onClick={() => openEdit(employee)} aria-label={`Edit ${employee.name}`}>
         Edit
@@ -298,7 +330,7 @@ function Employees() {
     { key: 'department', label: 'Department', sortable: true },
     { key: 'employmentType', label: 'Employment', sortable: true },
     { key: 'status', label: 'Status', sortable: true, render: (employee) => <Badge>{employee.status}</Badge> },
-    { key: 'actions', label: 'Actions', render: actions },
+    ...(canEdit ? [{ key: 'actions', label: 'Actions', render: actions }] : []),
   ]
 
   const emptyState = (
@@ -314,17 +346,47 @@ function Employees() {
 
   const values = form?.values
 
+  // Exactly the people on screen (search, status and department filters).
+  const exportCsv = () => {
+    const parts = ['ems-employees', status !== 'all' && status, departmentFilter !== 'All' && departmentFilter, todayKey()]
+    const name = parts.filter(Boolean).join('-').toLowerCase().replace(/[^a-z0-9-]+/g, '-')
+    downloadCsv(`${name}.csv`, [EMPLOYEE_CSV_HEADINGS, ...filtered.map(employeeCsvRow)])
+    toast.success(`Downloaded ${filtered.length} ${filtered.length === 1 ? 'person' : 'people'}`)
+  }
+
   return (
     <div className="employees-page">
       <PageHeader
         title="Employees"
         description="Everyone in the organisation. Open a name for their full profile: leave, payroll, assets, documents and history."
         action={
-          <Button icon={<Plus size={16} aria-hidden="true" />} onClick={openAdd}>
-            Add employee
-          </Button>
+          <div className="page-header-actions">
+            <Button
+              variant="secondary"
+              icon={<Download size={16} aria-hidden="true" />}
+              onClick={exportCsv}
+              disabled={loading || filtered.length === 0}
+              title={isFiltered ? 'Download the people shown, as CSV' : 'Download everyone, as CSV'}
+            >
+              Download CSV
+            </Button>
+            {canEdit && (
+              <>
+                <Button variant="secondary" icon={<FileUp size={16} aria-hidden="true" />} onClick={() => setImporting(true)}>
+                  Import CSV
+                </Button>
+                <Button icon={<Plus size={16} aria-hidden="true" />} onClick={openAdd}>
+                  Add employee
+                </Button>
+              </>
+            )}
+          </div>
         }
       />
+
+      {importing && (
+        <ImportEmployeesModal onClose={() => setImporting(false)} onImported={() => setReloadKey((key) => key + 1)} />
+      )}
 
       {error && <div className="ui-alert ui-alert-error" role="alert">{error}</div>}
 
@@ -516,10 +578,11 @@ function Employees() {
 
               {form.mode === 'edit' && (
                 <div className="form-group">
-                  <label htmlFor="employee-status">Status</label>
-                  <select id="employee-status" value={values.status} onChange={setField('status')}>
-                    {EMPLOYEE_STATUSES.map((item) => <option key={item}>{item}</option>)}
-                  </select>
+                  <span className="form-label">Status</span>
+                  <p className="form-static">
+                    <Badge>{values.status}</Badge>{' '}
+                    <span className="form-hint">Follows onboarding, leave and offboarding.</span>
+                  </p>
                 </div>
               )}
             </div>

@@ -2,6 +2,8 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import { EventEmitter } from 'node:events'
 import { randomUUID } from 'node:crypto'
 
+import { holdEvent } from './transactions.js'
+
 /*
  * Domain events: "something happened" messages inside the server.
  *
@@ -31,15 +33,22 @@ export function clientContext(req, res, next) {
 export function publish(event) {
   if (!event) return null
 
+  const store = requestContext.getStore()
   const full = {
     id: randomUUID(),
     at: new Date().toISOString(),
-    actor: 'Administrator', // no login in this app (see README)
-    clientId: requestContext.getStore()?.clientId ?? null,
+    // The signed-in person (set by middleware/auth.js); changes the
+    // server makes on its own (scheduled jobs) are "System".
+    actor: store?.actor || 'System',
+    actorId: store?.actorId ?? null,
+    clientId: store?.clientId ?? null,
     ...event,
   }
 
-  bus.emit('domain-event', full)
+  // Inside inTransaction(): sent only after everything was saved.
+  if (!holdEvent(full, (event) => bus.emit('domain-event', event))) {
+    bus.emit('domain-event', full)
+  }
 
   return full
 }

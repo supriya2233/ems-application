@@ -14,6 +14,7 @@ import {
   getDepartments,
   updateDepartment,
 } from '../services/departmentService'
+import { useAuth } from '../components/auth/authContext'
 
 const COLORS = ['blue', 'orange', 'purple', 'green', 'yellow', 'red']
 
@@ -29,6 +30,7 @@ const emptyDepartment = {
 const people = (count) => `${count} ${count === 1 ? 'person' : 'people'}`
 
 function Departments() {
+  const canEdit = useAuth().can('departments.write')
   const confirm = useConfirm()
   const toast = useToast()
 
@@ -163,9 +165,11 @@ function Departments() {
         title="Departments"
         description="Teams and how people and work are spread across them. Numbers are counted live from Employees and Tasks."
         action={
-          <Button icon={<Plus size={16} aria-hidden="true" />} onClick={openAdd}>
-            Add department
-          </Button>
+          canEdit && (
+            <Button icon={<Plus size={16} aria-hidden="true" />} onClick={openAdd}>
+              Add department
+            </Button>
+          )
         }
       />
 
@@ -214,7 +218,7 @@ function Departments() {
             icon={<Building2 size={20} aria-hidden="true" />}
             title="No departments yet"
             description="Add your first department; employees are then assigned to it."
-            action={<Button onClick={openAdd}>Add department</Button>}
+            action={canEdit && <Button onClick={openAdd}>Add department</Button>}
           />
         ) : (
           <ul className="dept-grid">
@@ -229,14 +233,16 @@ function Departments() {
                     <span className={`dept-code dept-code-${COLORS.includes(department.color) ? department.color : 'blue'}`}>
                       {department.code}
                     </span>
-                    <div className="table-actions">
-                      <Button size="small" variant="secondary" onClick={() => openEdit(department)} aria-label={`Edit ${department.name}`}>
-                        Edit
-                      </Button>
-                      <Button size="small" variant="ghost" onClick={() => handleDelete(department)} aria-label={`Delete ${department.name}`}>
-                        Delete
-                      </Button>
-                    </div>
+                    {canEdit && (
+                      <div className="table-actions">
+                        <Button size="small" variant="secondary" onClick={() => openEdit(department)} aria-label={`Edit ${department.name}`}>
+                          Edit
+                        </Button>
+                        <Button size="small" variant="ghost" onClick={() => handleDelete(department)} aria-label={`Delete ${department.name}`}>
+                          Delete
+                        </Button>
+                      </div>
+                    )}
                   </div>
 
                   <h3>{department.name}</h3>

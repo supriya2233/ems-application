@@ -40,7 +40,12 @@ function Calendar() {
   useEffect(() => {
     let ignore = false
 
-    Promise.all([getLeaves(), getEmployees(), getSettings()])
+    // Leave touching the month on screen (with a week either side for the grid).
+    const range = {
+      from: makeKey(cursor.year, cursor.month, -6),
+      to: makeKey(cursor.year, cursor.month + 1, 7),
+    }
+    Promise.all([getLeaves(range), getEmployees(), getSettings()])
       .then(([leaveData, employeeData, settingsData]) => {
         if (ignore) return
         setLeaves(leaveData)
@@ -55,7 +60,7 @@ function Calendar() {
     return () => {
       ignore = true
     }
-  }, [refreshKey])
+  }, [refreshKey, cursor])
 
   const { year, month } = cursor
   const monthLabel = new Date(Date.UTC(year, month, 1)).toLocaleDateString('en-IN', {

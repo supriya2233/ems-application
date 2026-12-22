@@ -15,10 +15,12 @@ import { useConfirm, useToast } from '../components/common/feedbackContext'
 import { useLiveRefresh } from '../components/live/liveEventsContext'
 import { deleteLeave, getLeaves } from '../services/leaveService'
 import { LEAVE_STATUSES, LEAVE_TYPES, formatDay, formatRange, plural, todayKey } from '../utils/leave'
+import { useAuth } from '../components/auth/authContext'
 
 const dayOf = (value) => String(value || '').slice(0, 10)
 
 function LeaveManagement() {
+  const canDelete = useAuth().can('leave.delete')
   const confirm = useConfirm()
   const toast = useToast()
   const { approve, reject, cancel } = useLeaveActions()
@@ -30,6 +32,10 @@ function LeaveManagement() {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [typeFilter, setTypeFilter] = useState('All')
+  // One year at a time: leave grows every year. The current year also
+  // shows next year's requests, so upcoming leave isn't hidden.
+  const currentYear = Number(todayKey().slice(0, 4))
+  const [viewYear, setViewYear] = useState(currentYear)
   const [showModal, setShowModal] = useState(false)
 
   // Reload when leave or employees change in another tab.
@@ -38,7 +44,10 @@ function LeaveManagement() {
   useEffect(() => {
     let ignore = false
 
-    getLeaves()
+    getLeaves({
+      from: `${viewYear}-01-01`,
+      to: `${viewYear === currentYear ? viewYear + 1 : viewYear}-12-31`,
+    })
       .then((data) => {
         if (!ignore) {
           setLeaves(data)
@@ -55,7 +64,7 @@ function LeaveManagement() {
     return () => {
       ignore = true
     }
-  }, [refreshKey])
+  }, [refreshKey, viewYear, currentYear])
 
   const replace = (updated) => {
     if (!updated) return
@@ -65,7 +74,7 @@ function LeaveManagement() {
   /* ---------------- Summary ---------------- */
 
   const today = todayKey()
-  const year = Number(today.slice(0, 4))
+  const year = viewYear
 
   const summary = useMemo(() => {
     const active = (leave) => leave.status === 'Approved'
@@ -161,7 +170,10 @@ function LeaveManagement() {
       render: (leave) => (
         <>
           <div className="table-primary">{formatRange(leave.from, leave.to)}</div>
-          <div className="table-secondary">{plural(leave.days, 'working day')}</div>
+          <div className="table-secondary">
+            {plural(leave.days, 'working day')}
+            {leave.unpaidDates?.length > 0 && ` · ${leave.unpaidDates.length} unpaid (over the balance)`}
+          </div>
         </>
       ),
     },
@@ -197,14 +209,16 @@ function LeaveManagement() {
             </Button>
           )}
 
-          <Button
-            size="small"
-            variant="ghost"
-            aria-label={`Delete ${leave.employee}’s ${leave.type} leave`}
-            onClick={() => handleDelete(leave)}
-          >
-            Delete
-          </Button>
+          {canDelete && (
+            <Button
+              size="small"
+              variant="ghost"
+              aria-label={`Delete ${leave.employee}’s ${leave.type} leave`}
+              onClick={() => handleDelete(leave)}
+            >
+              Delete
+            </Button>
+          )}
         </div>
       ),
     },
@@ -275,6 +289,12 @@ function LeaveManagement() {
               <option value="All">All types</option>
               {LEAVE_TYPES.map((type) => (
                 <option key={type} value={type}>{type}</option>
+              ))}
+            </select>
+
+            <select aria-label="Year" value={viewYear} onChange={(event) => setViewYear(Number(event.target.value))}>
+              {[currentYear + 1, currentYear, currentYear - 1, currentYear - 2, currentYear - 3].map((option) => (
+                <option key={option} value={option}>{option === currentYear ? `${option} and later` : option}</option>
               ))}
             </select>
           </div>

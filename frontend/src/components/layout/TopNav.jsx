@@ -16,8 +16,10 @@ import {
   X,
 } from 'lucide-react'
 
-import { getNavigationMatch, navigationPillars, utilityRoutes } from '../../config/navigation'
+import { getNavigationMatch, mySpaceRoute, visibleNavigation } from '../../config/navigation'
 import NotificationBell from '../live/NotificationBell'
+import UserMenu from '../auth/UserMenu'
+import { useAuth } from '../auth/authContext'
 import { useFocusTrap } from '../../hooks/useFocusTrap'
 
 /*
@@ -29,8 +31,20 @@ import { useFocusTrap } from '../../hooks/useFocusTrap'
 function TopNav({ onOpenCommandPalette, theme, onToggleTheme }) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
+  const { can, employee } = useAuth()
+  // Only what this person's role may open (permissions from the server).
+  const nav = visibleNavigation(can, { hasEmployee: Boolean(employee) })
   const match = getNavigationMatch(pathname)
-  const activePillar = match?.pillar
+  const activePillar = nav.pillars.find((pillar) => pillar.id === match?.pillar?.id) || null
+  const tierTwoItems = activePillar ? activePillar.items : [...(employee ? [mySpaceRoute] : []), ...nav.utilities]
+
+  // "Create" menu: the shortcuts this person may use.
+  const createItems = [
+    { label: 'Add Employee', icon: UserPlus, to: '/employees?action=add', show: can('employees.write') },
+    { label: 'Leave Request', icon: Plane, to: can('leave.write') ? '/leave' : '/me?request=leave', show: can('leave.write') || Boolean(employee) },
+    { label: 'Run Payroll', icon: IndianRupee, to: '/payroll', show: can('payroll.write') },
+    { label: 'Post Announcement', icon: Megaphone, to: '/announcements', show: can('announcements.write') },
+  ].filter((item) => item.show)
 
   const [mobileOpen, setMobileOpen] = useState(false)
   const [quickOpen, setQuickOpen] = useState(false)
@@ -121,7 +135,21 @@ function TopNav({ onOpenCommandPalette, theme, onToggleTheme }) {
             </Link>
 
             <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary workspaces">
-              {navigationPillars.map((pillar) => {
+              {employee && (
+                <Link
+                  to={mySpaceRoute.path}
+                  aria-current={pathname === mySpaceRoute.path ? 'page' : undefined}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs whitespace-nowrap transition-all duration-150 ${
+                    pathname === mySpaceRoute.path
+                      ? 'bg-brand-soft font-semibold text-brand'
+                      : 'font-medium text-ink-secondary hover:bg-surface-muted hover:text-ink'
+                  }`}
+                >
+                  <mySpaceRoute.icon size={14} aria-hidden="true" className={pathname === mySpaceRoute.path ? 'text-brand' : 'opacity-75'} />
+                  <span>{mySpaceRoute.label}</span>
+                </Link>
+              )}
+              {nav.pillars.map((pillar) => {
                 const Icon = pillar.icon
                 const isActive = activePillar?.id === pillar.id
 
@@ -164,78 +192,47 @@ function TopNav({ onOpenCommandPalette, theme, onToggleTheme }) {
             </button>
 
             {/* Quick Action Dropdown */}
-            <div className="relative" ref={quickRef}>
-              <button
-                ref={quickButtonRef}
-                type="button"
-                onClick={() => setQuickOpen((o) => !o)}
-                className="tap-target inline-flex h-8.5 items-center gap-1.5 rounded-md bg-brand px-3 text-xs font-semibold text-white whitespace-nowrap shadow-2xs transition-all duration-150 hover:bg-brand-hover active:scale-[0.98]"
-                aria-expanded={quickOpen}
-                aria-haspopup="menu"
-              >
-                <Plus size={14} aria-hidden="true" />
-                <span className="hidden sm:inline">Create</span>
-                <ChevronDown size={13} aria-hidden="true" />
-              </button>
-
-              {quickOpen && (
-                <div
-                  role="menu"
-                  aria-label="Create"
-                  onKeyDown={handleMenuKeys}
-                  className="absolute right-0 z-50 mt-2 w-52 overflow-hidden rounded-lg border border-line bg-surface p-1 text-ink shadow-xl"
+            {createItems.length > 0 && (
+              <div className="relative" ref={quickRef}>
+                <button
+                  ref={quickButtonRef}
+                  type="button"
+                  onClick={() => setQuickOpen((o) => !o)}
+                  className="tap-target inline-flex h-8.5 items-center gap-1.5 rounded-md bg-brand px-3 text-xs font-semibold text-white whitespace-nowrap shadow-2xs transition-all duration-150 hover:bg-brand-hover active:scale-[0.98]"
+                  aria-expanded={quickOpen}
+                  aria-haspopup="menu"
                 >
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setQuickOpen(false)
-                      navigate('/employees?action=add')
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-surface-muted"
+                  <Plus size={14} aria-hidden="true" />
+                  <span className="hidden sm:inline">Create</span>
+                  <ChevronDown size={13} aria-hidden="true" />
+                </button>
+
+                {quickOpen && (
+                  <div
+                    role="menu"
+                    aria-label="Create"
+                    onKeyDown={handleMenuKeys}
+                    className="absolute right-0 z-50 mt-2 w-52 overflow-hidden rounded-lg border border-line bg-surface p-1 text-ink shadow-xl"
                   >
-                    <UserPlus size={14} className="text-brand" />
-                    Add Employee
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setQuickOpen(false)
-                      navigate('/leave')
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-surface-muted"
-                  >
-                    <Plane size={14} className="text-brand" />
-                    Leave Request
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setQuickOpen(false)
-                      navigate('/payroll')
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-surface-muted"
-                  >
-                    <IndianRupee size={14} className="text-brand" />
-                    Run Payroll
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setQuickOpen(false)
-                      navigate('/announcements')
-                    }}
-                    className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-surface-muted"
-                  >
-                    <Megaphone size={14} className="text-brand" />
-                    Post Announcement
-                  </button>
-                </div>
-              )}
-            </div>
+                    {createItems.map(({ label, icon: Icon, to }) => (
+                      <button
+                        key={label}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setQuickOpen(false)
+                          navigate(to)
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-surface-muted"
+                      >
+                        <Icon size={14} className="text-brand" />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             <button
               type="button"
@@ -256,30 +253,24 @@ function TopNav({ onOpenCommandPalette, theme, onToggleTheme }) {
               <LifeBuoy size={15} aria-hidden="true" />
             </Link>
 
-            <Link
-              to="/settings"
-              className="tap-target hidden h-8.5 w-8.5 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink sm:inline-flex"
-              aria-label="Settings"
-              title="Settings"
-            >
-              <Settings size={15} aria-hidden="true" />
-            </Link>
-
-            <div className="text-ink-secondary [&_button]:text-ink-secondary [&_button:hover]:bg-surface-muted [&_button:hover]:text-ink">
-              <NotificationBell />
-            </div>
-
-            <div className="hidden items-center gap-2 border-l border-line pl-2.5 sm:flex">
-              <span
-                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-line bg-brand-soft font-mono text-xs font-semibold text-brand"
-                aria-hidden="true"
+            {can('settings.write') && (
+              <Link
+                to="/settings"
+                className="tap-target hidden h-8.5 w-8.5 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-surface-muted hover:text-ink sm:inline-flex"
+                aria-label="Settings"
+                title="Settings"
               >
-                A
-              </span>
-              <span className="hidden font-mono text-[11px] font-medium text-ink-secondary xl:inline">
-                ADMIN
-              </span>
-            </div>
+                <Settings size={15} aria-hidden="true" />
+              </Link>
+            )}
+
+            {can('notifications.read') && (
+              <div className="text-ink-secondary [&_button]:text-ink-secondary [&_button:hover]:bg-surface-muted [&_button:hover]:text-ink">
+                <NotificationBell />
+              </div>
+            )}
+
+            <UserMenu />
           </div>
         </div>
       </div>
@@ -291,7 +282,7 @@ function TopNav({ onOpenCommandPalette, theme, onToggleTheme }) {
             aria-label={activePillar ? `${activePillar.title} tabs` : 'System tabs'}
             className="flex items-center gap-1 overflow-x-auto py-1.5"
           >
-            {(activePillar ? activePillar.items : utilityRoutes).map((item) => {
+            {tierTwoItems.map((item) => {
               const Icon = item.icon
               return (
                 <NavLink
@@ -341,7 +332,7 @@ function TopNav({ onOpenCommandPalette, theme, onToggleTheme }) {
           </button>
 
           <div className="grid gap-2 sm:grid-cols-2">
-            {navigationPillars.map((pillar) => {
+            {nav.pillars.map((pillar) => {
               const Icon = pillar.icon
               const isActive = activePillar?.id === pillar.id
               return (
@@ -362,7 +353,7 @@ function TopNav({ onOpenCommandPalette, theme, onToggleTheme }) {
           </div>
 
           <div className="flex flex-wrap gap-2 border-t border-line pt-3">
-            {utilityRoutes.map((item) => {
+            {[...(employee ? [mySpaceRoute] : []), ...nav.utilities].map((item) => {
               const Icon = item.icon
               return (
                 <Link

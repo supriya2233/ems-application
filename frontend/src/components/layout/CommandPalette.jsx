@@ -10,7 +10,8 @@ import {
   Sun,
 } from 'lucide-react'
 
-import { navigationGroups } from '../../config/navigation'
+import { visibleNavigation } from '../../config/navigation'
+import { useAuth } from '../auth/authContext'
 import { useFocusTrap } from '../../hooks/useFocusTrap'
 
 /*
@@ -24,6 +25,8 @@ import { useFocusTrap } from '../../hooks/useFocusTrap'
  */
 function CommandPalette({ isOpen, onClose, theme, onToggleTheme }) {
   const navigate = useNavigate()
+  const { can, employee } = useAuth()
+  const hasEmployee = Boolean(employee)
   const [query, setQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
   const listId = useId()
@@ -44,7 +47,7 @@ function CommandPalette({ isOpen, onClose, theme, onToggleTheme }) {
         icon: Home,
         run: () => navigate('/'),
       },
-      {
+      can('employees.write') && {
         id: 'action-add-employee',
         label: 'Add New Employee',
         group: 'Quick Actions',
@@ -58,9 +61,10 @@ function CommandPalette({ isOpen, onClose, theme, onToggleTheme }) {
         icon: theme === 'dark' ? Sun : Moon,
         run: () => onToggleTheme(),
       },
-    ]
+    ].filter(Boolean)
 
-    const navItems = navigationGroups.flatMap((group) =>
+    // Only pages this person's role may open.
+    const navItems = visibleNavigation(can, { hasEmployee }).groups.flatMap((group) =>
       group.items.map((item) => ({
         id: `nav-${item.path}`,
         label: item.label,
@@ -80,7 +84,7 @@ function CommandPalette({ isOpen, onClose, theme, onToggleTheme }) {
         entry.label.toLowerCase().includes(term) ||
         entry.group.toLowerCase().includes(term)
     )
-  }, [navigate, onToggleTheme, query, theme])
+  }, [navigate, onToggleTheme, query, theme, can, hasEmployee])
 
   useEffect(() => {
     if (!isOpen) {

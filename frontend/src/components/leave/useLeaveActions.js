@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 
 import { useConfirm, usePrompt, useToast } from '../common/feedbackContext'
-import { getLeaveCoverage, updateLeave } from '../../services/leaveService'
+import { approveLeave, cancelLeave, getLeaveCoverage, rejectLeave } from '../../services/leaveService'
 import { plural } from '../../utils/leave'
 
 /*
@@ -17,11 +17,12 @@ export function useLeaveActions() {
   const prompt = usePrompt()
   const toast = useToast()
 
-  const setStatus = useCallback(
-    async (leave, status, successMessage, extra = {}) => {
+  const decide = useCallback(
+    async (request, successMessage) => {
       try {
-        const updated = await updateLeave(leave._id, { status, ...extra })
-        toast.success(successMessage)
+        const updated = await request()
+        // A function gets the saved request (e.g. still Pending after a manager's step).
+        toast.success(typeof successMessage === 'function' ? successMessage(updated) : successMessage)
         return updated
       } catch (error) {
         toast.error(error.message || 'Could not update the leave request')
@@ -68,13 +69,15 @@ export function useLeaveActions() {
       })
       if (!ok) return null
 
-      return setStatus(
-        leave,
-        'Approved',
-        `Approved ${leave.employee}’s ${plural(leave.days, 'day')} of ${leave.type} leave`,
+      return decide(
+        () => approveLeave(leave._id),
+        (updated) =>
+          updated?.status === 'Pending'
+            ? `Approved. ${leave.employee}’s request now needs an admin’s final approval`
+            : `Approved ${leave.employee}’s ${plural(leave.days, 'day')} of ${leave.type} leave`,
       )
     },
-    [confirm, setStatus],
+    [confirm, decide],
   )
 
   const reject = useCallback(
@@ -89,11 +92,9 @@ export function useLeaveActions() {
       })
       if (reason === null) return null
 
-      return setStatus(leave, 'Rejected', `Rejected ${leave.employee}’s leave request`, {
-        decisionNote: reason,
-      })
+      return decide(() => rejectLeave(leave._id, reason), `Rejected ${leave.employee}’s leave request`)
     },
-    [prompt, setStatus],
+    [prompt, decide],
   )
 
   const cancel = useCallback(
@@ -107,9 +108,9 @@ export function useLeaveActions() {
       })
       if (!ok) return null
 
-      return setStatus(leave, 'Cancelled', `Cancelled ${leave.employee}’s leave`)
+      return decide(() => cancelLeave(leave._id), `Cancelled ${leave.employee}’s leave`)
     },
-    [confirm, setStatus],
+    [confirm, decide],
   )
 
   return { approve, reject, cancel }

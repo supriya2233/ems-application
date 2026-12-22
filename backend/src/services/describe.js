@@ -49,6 +49,12 @@ const MODULES = {
           notify: { title: 'Department change', message: `${after.name} moved to ${after.department}.`, tone: 'info' },
         }
       }
+      const contact = ['phone', 'address'].some((field) => changed(before, after, field)) ||
+        JSON.stringify(before?.emergencyContact ?? {}) !== JSON.stringify(after?.emergencyContact ?? {})
+      const other = ['name', 'role', 'email', 'joiningDate', 'employmentType', 'manager'].some((field) => changed(before, after, field))
+      if (contact && !other) {
+        return { action: 'contact-updated', summary: `Updated ${after.name}’s contact details` }
+      }
       return null
     },
   },
@@ -125,6 +131,18 @@ const MODULES = {
       }
     },
     updated: (before, after) => {
+      // Two-step approval: the manager said yes; an admin decides next.
+      if (!changed(before, after, 'status') && after.managerApproval?.at && !before.managerApproval?.at) {
+        return {
+          action: 'manager-approved',
+          summary: `${after.managerApproval.by} approved ${after.employee}’s ${after.type} leave (${formatDay(after.from)} – ${formatDay(after.to)}); waiting for an admin`,
+          notify: {
+            title: 'Leave needs final approval',
+            message: `${after.managerApproval.by} approved ${after.employee}’s ${plural(after.days, 'day')} of ${after.type} leave. It needs an admin’s final approval.`,
+            tone: 'warning',
+          },
+        }
+      }
       if (!changed(before, after, 'status')) return null
       const verb = after.status.toLowerCase()
       return {
@@ -304,6 +322,10 @@ export const MODULE_NAMES = Object.keys(MODULES)
  * action: 'created' | 'updated' | 'deleted'
  * before/after: plain objects (after is null for deletes)
  */
+/* Every module that writes to the activity log. */
+// ("users": login changes, logged by controllers/authController.js)
+export const ACTIVITY_MODULES = [...Object.keys(MODULES), 'users']
+
 export function describeChange(module, action, before, after) {
   const config = MODULES[module]
   if (!config) throw new Error(`Unknown module "${module}"`)

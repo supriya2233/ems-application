@@ -1,4 +1,5 @@
 import Asset from '../models/Asset.js'
+import { WRITABLE, pickFields } from '../services/fields.js'
 import { findPage } from '../services/pagination.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { escapeRegex } from '../services/activityQuery.js'
@@ -52,11 +53,10 @@ export const getAssetById = async (req, res) => {
 }
 
 export const createAsset = async (req, res) => {
-  const body = { ...req.body }
+  const body = pickFields(req.body, WRITABLE.assets)
   await linkEmployee(body, getLink(Asset))
   await assignId('assets', Asset, body)
 
-  delete body.history // kept by the server
 
   const asset = await Asset.create(body)
   await recordAssignmentChange(null, asset.toObject())
@@ -70,9 +70,7 @@ export const createAsset = async (req, res) => {
 }
 
 export const updateAsset = async (req, res) => {
-  const body = { ...req.body }
-  delete body.assetId // IDs never change after creation
-  delete body.history // kept by the server
+  const body = pickFields(req.body, WRITABLE.assets)
   await linkEmployee(body, getLink(Asset), { isUpdate: true })
 
   const before = await Asset.findById(req.params.id).lean()

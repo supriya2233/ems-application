@@ -17,7 +17,7 @@ import PageHeader from '../components/common/PageHeader'
 import { useToast } from '../components/common/feedbackContext'
 import { useLiveRefresh } from '../components/live/liveEventsContext'
 import { getReportCatalog, runReport } from '../services/insightService'
-import { formatMoney } from '../utils/money'
+import { formatMoney, formatNumber } from '../utils/money'
 
 const CATEGORY_ICONS = {
   People: Users,
@@ -43,7 +43,7 @@ const cellText = (value, type) => {
   if (type === 'date') return formatDate(value)
   if (type === 'money') return formatMoney(value)
   if (type === 'percent') return `${value}%`
-  if (type === 'number') return Number(value).toLocaleString('en-IN')
+  if (type === 'number') return formatNumber(value)
   return String(value)
 }
 

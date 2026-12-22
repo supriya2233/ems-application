@@ -25,7 +25,9 @@ const emptyForm = {
  * warnings (over balance, teammates already off). Problems that
  * would block saving, like overlapping leave, disable Submit.
  */
-function LeaveRequestModal({ isOpen, onClose, onCreated }) {
+// `employee` ({ employeeId, name }): request for this person only, with
+// no picker ("My space": an employee files their own leave).
+function LeaveRequestModal({ isOpen, onClose, onCreated, employee: fixedEmployee = null }) {
   const toast = useToast()
 
   const [form, setForm] = useState(emptyForm)
@@ -34,15 +36,17 @@ function LeaveRequestModal({ isOpen, onClose, onCreated }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
+  const fixedId = fixedEmployee?.employeeId || ''
+
   // Fresh form every time the dialog opens
   useEffect(() => {
     if (isOpen) {
-      setForm(emptyForm)
+      setForm({ ...emptyForm, employeeId: fixedId })
       setBalances([])
       setPreview(null)
       setError('')
     }
-  }, [isOpen])
+  }, [isOpen, fixedId])
 
   // Balances for the chosen employee
   useEffect(() => {
@@ -108,8 +112,12 @@ function LeaveRequestModal({ isOpen, onClose, onCreated }) {
     try {
       setSaving(true)
       setError('')
-      const created = await createLeave({ ...form, status: 'Pending' })
-      toast.success(`Leave request sent for ${created.employee} (${plural(created.days, 'working day')})`)
+      const created = await createLeave(form)
+      toast.success(
+        fixedId
+          ? `Leave request sent (${plural(created.days, 'working day')}). You’ll see it here once it’s decided.`
+          : `Leave request sent for ${created.employee} (${plural(created.days, 'working day')})`,
+      )
       onCreated?.(created)
       onClose()
     } catch (err) {
@@ -132,18 +140,20 @@ function LeaveRequestModal({ isOpen, onClose, onCreated }) {
         {error && <div className="ui-alert ui-alert-error" role="alert">{error}</div>}
 
         <div className="form-grid">
-          <div className="form-group form-group-full">
-            <label htmlFor="leave-employee">Employee</label>
-            <EmployeePicker
-              id="leave-employee"
-              value={form.employeeId}
-              onChange={(employee) => {
-                setForm((current) => ({ ...current, employeeId: employee?.employeeId || '' }))
-                if (!employee) setBalances([])
-              }}
-              required
-            />
-          </div>
+          {!fixedId && (
+            <div className="form-group form-group-full">
+              <label htmlFor="leave-employee">Employee</label>
+              <EmployeePicker
+                id="leave-employee"
+                value={form.employeeId}
+                onChange={(employee) => {
+                  setForm((current) => ({ ...current, employeeId: employee?.employeeId || '' }))
+                  if (!employee) setBalances([])
+                }}
+                required
+              />
+            </div>
+          )}
 
           <div className="form-group">
             <label htmlFor="leave-type">Leave type</label>

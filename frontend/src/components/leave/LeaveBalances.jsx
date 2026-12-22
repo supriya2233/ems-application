@@ -1,7 +1,7 @@
 /*
  * Leave balance per type, e.g. "Casual  8 of 12 left".
  *
- *   <LeaveBalances balances={[{ type, allowance, used, pending, remaining }]} />
+ *   <LeaveBalances balances={[{ type, allowance, used, pending, unpaid, remaining }]} />
  *   compact   one line per type, no bars (for small spaces)
  *   highlight a type to emphasise (the one being requested)
  */
@@ -59,8 +59,13 @@ function LeaveBalances({ balances = [], compact = false, highlight }) {
               </span>
             )}
 
-            {!compact && balance.pending > 0 && (
-              <span className="leave-balance-note">{balance.pending} pending</span>
+            {!compact && (balance.pending > 0 || balance.unpaid > 0) && (
+              <span className="leave-balance-note">
+                {[
+                  balance.pending > 0 && `${balance.pending} pending`,
+                  balance.unpaid > 0 && `${balance.unpaid} taken unpaid (over the balance)`,
+                ].filter(Boolean).join(' · ')}
+              </span>
             )}
           </li>
         )

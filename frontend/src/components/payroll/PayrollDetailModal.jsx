@@ -87,9 +87,15 @@ function PayrollDetailModal({ record, employee, onClose, onChanged, onDelete }) 
                 <dd>− {formatMoney(b.lossOfPay)}</dd>
               </div>
               <div>
-                <dt>Other deductions <small>tax and similar</small></dt>
+                <dt>Regular deductions <small>this person’s tax and similar</small></dt>
                 <dd>− {formatMoney(b.otherDeductions)}</dd>
               </div>
+              {(b.statutory || []).map((line) => (
+                <div key={line.name}>
+                  <dt>{line.name} <small>company deduction</small></dt>
+                  <dd>− {formatMoney(line.amount)}</dd>
+                </div>
+              ))}
             </>
           ) : (
             <div>
@@ -106,12 +112,13 @@ function PayrollDetailModal({ record, employee, onClose, onChanged, onDelete }) 
 
         {record.status !== 'Processed' && (
           <p className="hire-help">
-            Leave or attendance changed after this was made? Recalculate to pick it up. Processed payroll is final.
+            Leave or attendance changed after this was made? Recalculate to pick it up. To change the pay itself,
+            revise the salary on their profile: unpaid payslips follow it. Processed payroll is final.
           </p>
         )}
 
         <div className="modal-actions payroll-detail-actions">
-          <Button variant="ghost" onClick={() => onDelete(record)}>Delete</Button>
+          {record.status !== 'Processed' && <Button variant="ghost" onClick={() => onDelete(record)}>Delete</Button>}
           {record.status !== 'Processed' && (
             <Button
               variant="secondary"

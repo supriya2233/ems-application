@@ -4,6 +4,8 @@ import { assignId } from '../services/idService.js'
 import { assertDepartmentExists } from '../services/employeeLink.js'
 import { publishChange } from '../services/activity.js'
 import { escapeRegex } from '../services/activityQuery.js'
+import Employee from '../models/Employee.js'
+import { can } from '../services/permissions.js'
 
 // Only these fields can be set from the browser.
 const EDITABLE = ['title', 'body', 'category', 'audience', 'pinned']
@@ -30,11 +32,21 @@ export const getAnnouncements = async (req, res) => {
   const { q = '', category = '', audience = '' } = req.query
   const filter = {}
 
-  if (category) filter.category = category
-  if (audience) filter.audience = audience
-  if (q.trim()) {
-    const pattern = new RegExp(escapeRegex(q.trim()), 'i')
+  if (typeof category === 'string' && category) filter.category = category
+  if (typeof audience === 'string' && audience) filter.audience = audience
+  if (typeof q === 'string' && q.trim()) {
+    const pattern = new RegExp(escapeRegex(q.trim().slice(0, 100)), 'i')
     filter.$or = [{ title: pattern }, { body: pattern }]
+  }
+
+  // Someone who can't post sees the posts for everyone and for their
+  // own department only.
+  if (!can(req.user, 'announcements.write')) {
+    const own = req.user.employeeId
+      ? await Employee.findOne({ employeeId: req.user.employeeId }, { department: 1 }).lean()
+      : null
+    const audiences = [EVERYONE, ...(own?.department ? [own.department] : [])]
+    filter.$and = [{ audience: { $in: audiences } }]
   }
 
   const data = await Announcement.find(filter).sort({ pinned: -1, publishedAt: -1, _id: -1 }).lean()
@@ -46,6 +58,7 @@ export const createAnnouncement = async (req, res) => {
   const body = pickEditable(req.body)
   await checkAudience(body.audience)
   await assignId('announcements', Announcement, body)
+  body.author = req.user.name
 
   const announcement = await Announcement.create(body)
   publishChange('announcements', 'created', null, announcement)

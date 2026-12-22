@@ -5,10 +5,19 @@
  * this tab saves something, the server tags the resulting live
  * event with that ID, so this tab can skip the "someone changed
  * something" toast for its own action (it already shows "Saved").
+ * The server also requires it on every change: another website
+ * can't add it, so it can't make changes with your session.
+ *
+ * The session is an httpOnly cookie, sent with `credentials:
+ * 'include'`. When the server answers 401 (signed out elsewhere, the
+ * session expired, the account was switched off) the
+ * `ems:signed-out` event fires and the app shows the sign-in screen.
  */
 // Override with VITE_API_URL (e.g. to point at a demo backend);
 // see the README. Without it, the usual local backend is used.
 export const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000/api'
+
+export const SIGNED_OUT_EVENT = 'ems:signed-out'
 
 export const CLIENT_ID =
   globalThis.crypto?.randomUUID?.() ??
@@ -36,7 +45,13 @@ export function installClientIdHeader() {
     )
     headers.set('X-Client-Id', CLIENT_ID)
 
-    return originalFetch(input, { ...init, headers })
+    return originalFetch(input, { ...init, headers, credentials: 'include' }).then((response) => {
+      // Not for the sign-in calls themselves: a wrong password is a 401 too.
+      if (response.status === 401 && !url.startsWith(`${API_BASE}/auth/`)) {
+        window.dispatchEvent(new CustomEvent(SIGNED_OUT_EVENT))
+      }
+      return response
+    })
   }
 
   fetchWithClientId.emsClientId = true
@@ -54,7 +69,11 @@ export async function apiRequest(path, { method = 'GET', body } = {}) {
   const result = await response.json().catch(() => ({}))
 
   if (!response.ok) {
-    throw new Error(result.message || `Request failed (${response.status})`)
+    const error = new Error(result.message || `Request failed (${response.status})`)
+    error.status = response.status
+    error.code = result.code // e.g. HAS_HISTORY
+    error.data = result.data // e.g. the import report with IMPORT_INVALID
+    throw error
   }
 
   return result

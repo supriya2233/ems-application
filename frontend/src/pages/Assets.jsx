@@ -16,6 +16,8 @@ import { useConfirm, useToast } from '../components/common/feedbackContext'
 import { useLiveRefresh } from '../components/live/liveEventsContext'
 import AssetHandoverModal from '../components/assets/AssetHandoverModal'
 import { todayKey } from '../utils/leave'
+import { formatMoney } from '../utils/money'
+import { useAuth } from '../components/auth/authContext'
 
 const initialForm = {
   assetId: '',
@@ -101,10 +103,11 @@ const formatValue = (value) => {
     return '-'
   }
 
-  return `₹${Number(value).toLocaleString('en-IN')}`
+  return formatMoney(value)
 }
 
 function Assets() {
+  const canEdit = useAuth().can('assets.write')
   const confirm = useConfirm()
   const toast = useToast()
 
@@ -305,9 +308,11 @@ function Assets() {
         title="Assets"
         description="Manage organizational assets and employee assignments."
         action={
-          <Button onClick={openAddModal}>
-            Add Asset
-          </Button>
+          canEdit && (
+            <Button onClick={openAddModal}>
+              Add Asset
+            </Button>
+          )
         }
       />
 
@@ -462,7 +467,7 @@ function Assets() {
                 label: 'Actions',
                 render: (asset) => (
                   <div className="table-actions">
-                    {asset.employeeId ? (
+                    {!canEdit ? null : asset.employeeId ? (
                       <Button size="small" onClick={() => setHandover({ asset, mode: 'return' })} aria-label={`Return ${asset.assetName}`}>
                         Return
                       </Button>
@@ -474,12 +479,16 @@ function Assets() {
                     <Button variant="secondary" size="small" onClick={() => setViewAsset(asset)} aria-label={`View ${asset.assetName}`}>
                       View
                     </Button>
-                    <Button variant="secondary" size="small" onClick={() => openEditModal(asset)} aria-label={`Edit ${asset.assetName}`}>
-                      Edit
-                    </Button>
-                    <Button variant="danger" size="small" onClick={() => handleDelete(asset)} aria-label={`Delete ${asset.assetName}`}>
-                      Delete
-                    </Button>
+                    {canEdit && (
+                      <>
+                        <Button variant="secondary" size="small" onClick={() => openEditModal(asset)} aria-label={`Edit ${asset.assetName}`}>
+                          Edit
+                        </Button>
+                        <Button variant="danger" size="small" onClick={() => handleDelete(asset)} aria-label={`Delete ${asset.assetName}`}>
+                          Delete
+                        </Button>
+                      </>
+                    )}
                   </div>
                 ),
               },

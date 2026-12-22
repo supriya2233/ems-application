@@ -4,17 +4,30 @@ import Leave from '../models/Leave.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { publishChange } from './activity.js'
 import {
-  balanceWarning,
+  approvalOutcome,
   calculateBalances,
+  daysOver,
   countWorkingDays,
   dayKey,
   describeCoverage,
   findOverlap,
   fromDayKey,
+  overBalanceNote,
+  policyOf,
+  requestProblem,
   startOfToday,
   workingDates,
 } from './leaveRules.js'
 import { getSettings } from './settingsService.js'
+import User from '../models/User.js'
+import {
+  approvalModeOf,
+  chainDecision,
+  firstApproverIn,
+  leaveStage,
+  managerChain,
+  waitingFor,
+} from './approvalChain.js'
 
 const formatDay = (value) =>
   new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
@@ -66,6 +79,39 @@ export async function prepareLeave(body, current = null) {
   return body
 }
 
+/*
+ * How far a leave goes over its balance, under the company policy.
+ *   countPending: true when requesting, false when approving
+ * → { policy, balance, over, note }
+ */
+export async function overBalance(leave, { excludeId = leave._id, countPending = false } = {}) {
+  const settings = await getSettings()
+  const policy = policyOf(settings)
+  const year = new Date(leave.from).getUTCFullYear()
+  const balances = await getBalances(leave.employeeId, year, { excludeId })
+  const balance = balances.find((item) => item.type === leave.type) || null
+  const over = daysOver(balance, Number(leave.days || 0), { countPending })
+  return { policy, balance, over, note: over ? overBalanceNote(policy, over, countPending ? balance : { ...balance, pending: 0 }) : '' }
+}
+
+/* Sending or editing a request: throws if the policy is "block" and it goes over. */
+export async function checkRequestBalance(leave, { excludeId } = {}) {
+  const { policy, over } = await overBalance(leave, { excludeId, countPending: true })
+  const problem = requestProblem(policy, over, leave.type)
+  if (problem) throw new AppError(409, problem)
+}
+
+/*
+ * Approving (or changing an approved leave): counts approved leave only.
+ * → { problem, unpaidDates, over }
+ */
+export async function checkApprovalBalance(leave, { isAdmin = false } = {}) {
+  const { policy, over } = await overBalance(leave)
+  const settings = await getSettings()
+  const dates = over ? workingDates(leave.from, leave.to, settings) : []
+  return { ...approvalOutcome(policy, over, { isAdmin, dates, type: leave.type }), over }
+}
+
 /* Leave balances for one employee and year. */
 export async function getBalances(employeeId, year = startOfToday().getUTCFullYear(), { excludeId } = {}) {
   const [settings, leaves] = await Promise.all([
@@ -105,7 +151,7 @@ export async function previewLeave({ employeeId, type, from, to, excludeId }) {
     throw new AppError(400, `No employee with ID "${employeeId}"`)
   }
 
-  const result = { days: 0, balance: null, warnings: [], error: '' }
+  const result = { days: 0, balance: null, policy: 'admin', overBy: 0, warnings: [], error: '' }
 
   try {
     const body = await prepareLeave({ employeeId, type, from, to }, excludeId ? { _id: excludeId, employeeId } : null)
@@ -116,12 +162,15 @@ export async function previewLeave({ employeeId, type, from, to, excludeId }) {
     return result
   }
 
-  const year = new Date(from).getUTCFullYear()
-  const balances = await getBalances(employeeId, year, { excludeId })
-  result.balance = balances.find((balance) => balance.type === type) || null
-
-  const overBalance = balanceWarning(result.balance, result.days)
-  if (overBalance) result.warnings.push(overBalance)
+  const over = await overBalance({ employeeId, type, from, days: result.days }, { excludeId, countPending: true })
+  result.balance = over.balance
+  result.policy = over.policy
+  result.overBy = over.over
+  if (over.policy === 'block' && over.over > 0) {
+    result.error = requestProblem(over.policy, over.over, type)
+    return result
+  }
+  if (over.note) result.warnings.push(over.note)
 
   const coverage = await getCoverage({
     _id: excludeId,
@@ -233,4 +282,48 @@ export async function syncEmployeeLeaveStatus({ employeeId, today = startOfToday
 export async function afterLeaveChange(leave, { deleted = false } = {}) {
   await syncLeaveAttendance(leave, { deleted })
   await syncEmployeeLeaveStatus({ employeeId: leave.employeeId })
+}
+
+/*
+ * Who decides on leave (Settings → Leave approval), from the
+ * reporting lines: Employee.manager, followed upwards. Loaded once
+ * per request, then used for each leave (services/approvalChain.js).
+ */
+export async function loadApprovalDirectory() {
+  const [settings, employees, approvers] = await Promise.all([
+    getSettings(),
+    Employee.find({}, { employeeId: 1, name: 1, manager: 1 }).lean(),
+    User.find({ active: true, role: { $in: ['manager', 'admin'] }, employeeId: { $nin: [null, ''] } }, { employeeId: 1 }).lean(),
+  ])
+  const nameOf = Object.fromEntries(employees.map((employee) => [employee.employeeId, employee.name]))
+  return {
+    mode: approvalModeOf(settings),
+    nameOf,
+    managerOf: Object.fromEntries(employees.map((employee) => [employee.name, employee.manager || ''])),
+    approverNames: new Set(approvers.map((user) => nameOf[user.employeeId]).filter(Boolean)),
+  }
+}
+
+/* { mode, employeeName, chain, firstApprover, managerApproved, stage, waitingFor } for one leave */
+export function approvalContext(leave, directory) {
+  const employeeName = directory.nameOf[leave.employeeId] || leave.employee
+  const chain = managerChain(employeeName, directory.managerOf)
+  const firstApprover = firstApproverIn(chain, directory.approverNames)
+  const context = {
+    mode: directory.mode,
+    employeeName,
+    chain,
+    firstApprover,
+    managerApproved: Boolean(leave.managerApproval?.at),
+  }
+  return { ...context, stage: leaveStage(context), waitingFor: waitingFor(context) }
+}
+
+/* May this signed-in person take this decision? → { problem, final, context } */
+export async function checkChain(leave, action, user, directory) {
+  const dir = directory || (await loadApprovalDirectory())
+  const context = approvalContext(leave, dir)
+  const approverName = dir.nameOf[user.employeeId] || ''
+  const { problem, final } = chainDecision({ ...context, action, role: user.role, approverName })
+  return { problem, final, context, approverName }
 }

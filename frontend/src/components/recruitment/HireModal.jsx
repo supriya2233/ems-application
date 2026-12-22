@@ -4,6 +4,7 @@ import { UserCheck } from 'lucide-react'
 import Button from '../common/Button'
 import Modal from '../common/Modal'
 import { useToast } from '../common/feedbackContext'
+import { useAuth } from '../auth/authContext'
 import { getDepartments } from '../../services/departmentService'
 import { hireCandidate } from '../../services/recruitmentService'
 import { todayKey } from '../../utils/leave'
@@ -24,6 +25,10 @@ const formFor = (candidate) => ({
   employmentType: 'Full-time',
   email: candidate?.email || '',
   phone: candidate?.phone || '',
+  // Optional starting pay → their first salary entry ("Joining").
+  basic: '',
+  allowances: '',
+  deductions: '',
 })
 
 /*
@@ -33,6 +38,7 @@ const formFor = (candidate) => ({
  */
 function HireModal({ candidate, onClose, onHired }) {
   const toast = useToast()
+  const canSetPay = useAuth().can('payroll.write')
 
   const [form, setForm] = useState(() => formFor(candidate))
   const [departments, setDepartments] = useState([])
@@ -72,7 +78,11 @@ function HireModal({ candidate, onClose, onHired }) {
     setError('')
 
     try {
-      const result = await hireCandidate(candidate._id, form)
+      const { basic, allowances, deductions, ...details } = form
+      const result = await hireCandidate(candidate._id, {
+        ...details,
+        ...(canSetPay && basic && { salary: { basic, allowances, deductions } }),
+      })
       toast.success(`${result.employee.name} hired as ${result.employee.employeeId}. Onboarding has started.`)
       onHired(result)
     } catch (err) {
@@ -162,6 +172,37 @@ function HireModal({ candidate, onClose, onHired }) {
             <input id="hire-phone" name="phone" value={form.phone} onChange={handleChange} />
           </div>
         </div>
+
+        {canSetPay && (
+          <fieldset className="hire-pay">
+            <legend>Starting pay (optional)</legend>
+            <p className="hire-help">
+              Monthly whole amounts in the company currency, from the joining month. Leave basic empty to set it later on their profile.
+            </p>
+            <div className="form-grid">
+              {[
+                ['basic', 'Basic / month', 'e.g. 60000'],
+                ['allowances', 'Allowances / month', '0'],
+                ['deductions', 'Regular deductions / month', '0'],
+              ].map(([field, label, placeholder]) => (
+                <div className="form-group" key={field}>
+                  <label htmlFor={`hire-${field}`}>{label}</label>
+                  <input
+                    id={`hire-${field}`}
+                    name={field}
+                    type="number"
+                    min="0"
+                    step="1"
+                    inputMode="numeric"
+                    value={form[field]}
+                    onChange={handleChange}
+                    placeholder={placeholder}
+                  />
+                </div>
+              ))}
+            </div>
+          </fieldset>
+        )}
 
         <div className="modal-actions">
           <Button variant="secondary" onClick={onClose} disabled={saving}>

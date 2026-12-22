@@ -4,6 +4,7 @@ import { Calculator } from 'lucide-react'
 import Badge from '../common/Badge'
 import Button from '../common/Button'
 import Modal from '../common/Modal'
+import SalaryFormModal from '../salary/SalaryFormModal'
 import { useToast } from '../common/feedbackContext'
 import { generatePayroll, previewPayroll } from '../../services/payrollService'
 import { formatDay, plural } from '../../utils/leave'
@@ -12,41 +13,36 @@ import { daysExplained, people } from '../../utils/payroll'
 
 /*
  * "Generate payroll for <month>": shows everyone's calculation
- * first (nothing is saved), lets you type a salary for people with
- * no earlier payroll, then creates Draft records in one go.
+ * first (nothing is saved), lets you set a salary for anyone who has
+ * none yet (saved to their salary history), then creates Draft
+ * records in one go.
  */
 function GeneratePayrollModal({ month, onClose, onGenerated }) {
   const toast = useToast()
 
-  const [salaries, setSalaries] = useState({}) // { EMP003: { basic, allowances } }
+  const [settingSalary, setSettingSalary] = useState(null) // the row being given a salary
+  const [version, setVersion] = useState(0) // bumped after a salary is saved
   const [preview, setPreview] = useState(null)
   const [error, setError] = useState('')
   const [generating, setGenerating] = useState(false)
 
-  // Recalculate shortly after typing stops.
   useEffect(() => {
     let ignore = false
-    const timer = setTimeout(() => {
-      previewPayroll(month, salaries)
-        .then((data) => {
-          if (!ignore) {
-            setPreview(data)
-            setError('')
-          }
-        })
-        .catch((err) => {
-          if (!ignore) setError(err.message || 'Could not calculate payroll')
-        })
-    }, 350)
+    previewPayroll(month)
+      .then((data) => {
+        if (!ignore) {
+          setPreview(data)
+          setError('')
+        }
+      })
+      .catch((err) => {
+        if (!ignore) setError(err.message || 'Could not calculate payroll')
+      })
 
     return () => {
       ignore = true
-      clearTimeout(timer)
     }
-  }, [month, salaries])
-
-  const setSalary = (employeeId, field, value) =>
-    setSalaries((current) => ({ ...current, [employeeId]: { ...current[employeeId], [field]: value } }))
+  }, [month, version])
 
   const groups = useMemo(() => {
     const rows = preview?.rows || []
@@ -60,7 +56,7 @@ function GeneratePayrollModal({ month, onClose, onGenerated }) {
   const handleGenerate = async () => {
     setGenerating(true)
     try {
-      const result = await generatePayroll(month, salaries)
+      const result = await generatePayroll(month)
       toast.success(`${plural(result.created.length, 'draft record')} created for ${result.month}`)
       onGenerated(result.created)
     } catch (err) {
@@ -74,7 +70,7 @@ function GeneratePayrollModal({ month, onClose, onGenerated }) {
       <p className="hire-intro">
         <Calculator size={18} aria-hidden="true" />
         <span>
-          Salaries are copied from each person’s last payroll. Pay is reduced for approved
+          Pay comes from each person’s salary history. It is reduced for approved
           <strong> unpaid leave</strong> and days marked <strong>Absent</strong>, and pro-rated for people
           who join or leave during the month. Nothing is saved until you press Create.
         </span>
@@ -145,31 +141,10 @@ function GeneratePayrollModal({ month, onClose, onGenerated }) {
                     </td>
                     <td colSpan={4}>
                       <div className="payroll-salary-inputs">
-                        <label>
-                          <span>Basic / month</span>
-                          <input
-                            type="number"
-                            min="0"
-                            inputMode="numeric"
-                            aria-label={`Basic salary for ${row.name}`}
-                            value={salaries[row.employeeId]?.basic ?? ''}
-                            onChange={(event) => setSalary(row.employeeId, 'basic', event.target.value)}
-                            placeholder="e.g. 40000"
-                          />
-                        </label>
-                        <label>
-                          <span>Allowances</span>
-                          <input
-                            type="number"
-                            min="0"
-                            inputMode="numeric"
-                            aria-label={`Allowances for ${row.name}`}
-                            value={salaries[row.employeeId]?.allowances ?? ''}
-                            onChange={(event) => setSalary(row.employeeId, 'allowances', event.target.value)}
-                            placeholder="0"
-                          />
-                        </label>
-                        <span className="table-secondary">No earlier payroll. Enter a salary to include them, or leave empty to skip.</span>
+                        <Button size="small" onClick={() => setSettingSalary(row)} aria-label={`Set salary for ${row.name}`}>
+                          Set salary
+                        </Button>
+                        <span className="table-secondary">{row.reason}. Set one to include them; it’s kept in their salary history.</span>
                       </div>
                     </td>
                   </tr>
@@ -196,6 +171,15 @@ function GeneratePayrollModal({ month, onClose, onGenerated }) {
           {groups.ready.length > 0 ? `Create ${plural(groups.ready.length, 'draft record')}` : 'Nobody to generate'}
         </Button>
       </div>
+
+      {settingSalary && (
+        <SalaryFormModal
+          employeeId={settingSalary.employeeId}
+          employeeName={settingSalary.name}
+          onClose={() => setSettingSalary(null)}
+          onSaved={() => setVersion((value) => value + 1)}
+        />
+      )}
     </Modal>
   )
 }

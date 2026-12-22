@@ -20,10 +20,12 @@ import {
 } from '../services/offboardingService'
 import { todayKey } from '../utils/leave'
 import { OFFBOARDING_REASONS, OFFBOARDING_STATUSES, RETURN_CONDITIONS } from '../utils/offboarding'
+import { useAuth } from '../components/auth/authContext'
 
 const dayOf = (value) => (value ? String(new Date(value).toISOString()).slice(0, 10) : '')
 
 function Offboarding() {
+  const canEdit = useAuth().can('offboarding.write')
   const confirm = useConfirm()
   const toast = useToast()
   const [searchParams] = useSearchParams()
@@ -230,9 +232,11 @@ function Offboarding() {
         title="Offboarding"
         description="Checklists for people leaving: collect assets, hand over work and settle the final pay."
         action={
-          <Button icon={<Plus size={16} aria-hidden="true" />} onClick={() => setShowStart(true)}>
-            Start offboarding
-          </Button>
+          canEdit && (
+            <Button icon={<Plus size={16} aria-hidden="true" />} onClick={() => setShowStart(true)}>
+              Start offboarding
+            </Button>
+          )
         }
       />
 
@@ -308,9 +312,9 @@ function Offboarding() {
                 record={record}
                 busyKey={busy?.id === record._id ? busy.key : null}
                 highlighted={record._id === focusId}
-                onToggle={handleToggle}
-                onEdit={openEdit}
-                onDelete={handleDelete}
+                onToggle={canEdit ? handleToggle : null}
+                onEdit={canEdit ? openEdit : null}
+                onDelete={canEdit ? handleDelete : null}
               />
             ))}
           </div>

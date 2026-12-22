@@ -133,48 +133,81 @@ export function leaveByMonth(leaves, months, settings, types) {
   return rows
 }
 
-/* Attendance status counts and the share of marked days worked. */
-export function attendanceSummary(records, statuses) {
-  const counts = Object.fromEntries(statuses.map((status) => [status, 0]))
+/*
+ * Attendance and payroll are counted by the database
+ * (services/analyticsQueries.js) and arrive as small totals:
+ *   attendance  [{ month: '2026-10', status: 'Present', count: 412 }]
+ *   payroll     [{ month: 'October 2026', net: 1250000, people: 17 }]
+ * The record-based helpers below build the same totals in memory, so
+ * both paths give the same answer (tested in test/analytics.test.js).
+ */
+export function countAttendance(records) {
+  const groups = new Map()
   for (const record of records) {
-    if (counts[record.status] !== undefined) counts[record.status] += 1
+    const key = `${monthKeyOf(record.date)}|${record.status}`
+    const group = groups.get(key) || { month: monthKeyOf(record.date), status: record.status, count: 0 }
+    group.count += 1
+    groups.set(key, group)
   }
+  return [...groups.values()]
+}
 
+const rateOf = (worked, absent) => {
+  const expected = worked + absent // leave days are excused
+  return expected > 0 ? Math.round((worked / expected) * 1000) / 10 : null
+}
+
+export function attendanceSummaryFromCounts(groups, statuses) {
+  const counts = Object.fromEntries(statuses.map((status) => [status, 0]))
+  let marked = 0
+  for (const { status, count } of groups) {
+    marked += count
+    if (counts[status] !== undefined) counts[status] += count
+  }
   const worked = WORKED.reduce((sum, status) => sum + (counts[status] || 0), 0)
-  const expected = worked + (counts.Absent || 0) // leave days are excused
   return {
-    marked: records.length,
-    rate: expected > 0 ? Math.round((worked / expected) * 1000) / 10 : null,
+    marked,
+    rate: rateOf(worked, counts.Absent || 0),
     byStatus: statuses.map((status) => ({ name: status, count: counts[status] })),
   }
 }
 
 /* Attendance rate per month (null when nothing was marked). */
-export function attendanceByMonth(records, months) {
+export function attendanceByMonthFromCounts(groups, months) {
   return months.map((month) => {
-    const inMonth = records.filter((record) => monthKeyOf(record.date) === month.key)
-    const worked = inMonth.filter((record) => WORKED.includes(record.status)).length
-    const expected = worked + inMonth.filter((record) => record.status === 'Absent').length
+    const inMonth = groups.filter((group) => group.month === month.key)
+    const sum = (match) => inMonth.filter(match).reduce((total, group) => total + group.count, 0)
     return {
       month: month.key,
       label: month.label,
-      rate: expected > 0 ? Math.round((worked / expected) * 1000) / 10 : null,
+      rate: rateOf(sum((group) => WORKED.includes(group.status)), sum((group) => group.status === 'Absent')),
     }
   })
 }
 
-/* Net pay per month, from payroll records labelled "October 2026". */
-export function payrollByMonth(records, months) {
+export const attendanceSummary = (records, statuses) => attendanceSummaryFromCounts(countAttendance(records), statuses)
+export const attendanceByMonth = (records, months) => attendanceByMonthFromCounts(countAttendance(records), months)
+
+export function totalPayroll(records) {
+  const totals = new Map()
+  for (const record of records) {
+    const total = totals.get(record.month) || { month: record.month, net: 0, people: new Set() }
+    total.net += Number(record.net) || 0
+    total.people.add(record.employeeId)
+    totals.set(record.month, total)
+  }
+  return [...totals.values()].map((total) => ({ ...total, people: total.people.size }))
+}
+
+/* Net pay per month, from totals per month labelled "October 2026". */
+export function payrollByMonthFromTotals(totals, months) {
   return months.map((month) => {
-    const inMonth = records.filter((record) => record.month === month.long)
-    return {
-      month: month.key,
-      label: month.label,
-      net: inMonth.reduce((sum, record) => sum + (Number(record.net) || 0), 0),
-      people: new Set(inMonth.map((record) => record.employeeId)).size,
-    }
+    const total = totals.find((item) => item.month === month.long)
+    return { month: month.key, label: month.label, net: total?.net || 0, people: total?.people || 0 }
   })
 }
+
+export const payrollByMonth = (records, months) => payrollByMonthFromTotals(totalPayroll(records), months)
 
 /* Open, overdue and completed tasks per department. */
 export function tasksByDepartment(tasks, todayKey) {

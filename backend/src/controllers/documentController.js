@@ -1,4 +1,5 @@
 import Document from '../models/Document.js'
+import { WRITABLE, pickFields } from '../services/fields.js'
 import { findPage } from '../services/pagination.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { assignId } from '../services/idService.js'
@@ -30,10 +31,9 @@ export const getDocumentById = async (req, res) => {
 }
 
 export const createDocument = async (req, res) => {
-  const body = { ...req.body }
+  const body = pickFields(req.body, WRITABLE.documents)
   await linkEmployee(body, getLink(Document))
   await assignId('documents', Document, body)
-  delete body.expiryReminderSentAt
   applyExpiry(body) // an expiry date in the past means "Expired"
 
   const document = await Document.create(body)
@@ -47,11 +47,9 @@ export const createDocument = async (req, res) => {
 }
 
 export const updateDocument = async (req, res) => {
-  const body = { ...req.body }
-  delete body.documentId // IDs never change after creation
+  const body = pickFields(req.body, WRITABLE.documents)
   await linkEmployee(body, getLink(Document), { isUpdate: true })
 
-  delete body.expiryReminderSentAt
   const before = await Document.findById(req.params.id).lean()
   if (!before) throw new AppError(404, 'Document not found')
   applyExpiry(body, before) // renewing an expired document makes it Active again

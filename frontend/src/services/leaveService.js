@@ -2,8 +2,10 @@ import { apiRequest, API_BASE } from './apiClient'
 
 const API_URL = `${API_BASE}/leaves`
 
-export const getLeaves = async () => {
-  const response = await fetch(API_URL)
+/* getLeaves({ from: '2026-01-01', to: '2026-12-31' }): leave overlapping those days. */
+export const getLeaves = async (filters = {}) => {
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString()
+  const response = await fetch(query ? `${API_URL}?${query}` : API_URL)
 
   const result = await response.json()
 
@@ -97,3 +99,12 @@ export const getLeaveBalances = async (employeeId, year = new Date().getFullYear
 // → { teamSize, othersOff, message }
 export const getLeaveCoverage = async (id) =>
   (await apiRequest(`/leaves/${id}/coverage`)).data
+
+// Decisions have their own endpoints (a plain edit can't change the status).
+export const approveLeave = async (id) => (await apiRequest(`/leaves/${id}/approve`, { method: 'POST', body: {} })).data
+
+export const rejectLeave = async (id, note = '') =>
+  (await apiRequest(`/leaves/${id}/reject`, { method: 'POST', body: { note } })).data
+
+// An employee can withdraw their own pending request the same way.
+export const cancelLeave = async (id) => (await apiRequest(`/leaves/${id}/cancel`, { method: 'POST', body: {} })).data

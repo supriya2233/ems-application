@@ -1,4 +1,5 @@
 import Department from '../models/Department.js'
+import { WRITABLE, pickFields } from '../services/fields.js'
 import Employee from '../models/Employee.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { assignId } from '../services/idService.js'
@@ -33,7 +34,7 @@ export const getDepartmentById = async (req, res) => {
 }
 
 export const createDepartment = async (req, res) => {
-  const body = { ...req.body }
+  const body = pickFields(req.body, WRITABLE.departments)
   COMPUTED_DEPARTMENT_FIELDS.forEach((field) => delete body[field])
 
   await assignId('departments', Department, body)
@@ -50,8 +51,7 @@ export const createDepartment = async (req, res) => {
 }
 
 export const updateDepartment = async (req, res) => {
-  const body = { ...req.body }
-  delete body.departmentId
+  const body = pickFields(req.body, WRITABLE.departments)
   COMPUTED_DEPARTMENT_FIELDS.forEach((field) => delete body[field])
 
   const before = await Department.findById(req.params.id).lean()

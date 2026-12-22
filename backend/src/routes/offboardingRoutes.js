@@ -1,4 +1,5 @@
 import express from 'express'
+import { allow } from '../middleware/auth.js'
 
 import {
   createOffboarding,
@@ -11,11 +12,11 @@ import {
 
 const router = express.Router()
 
-router.get('/', getOffboardings)
-router.get('/:id', getOffboardingById)
-router.post('/', createOffboarding)
-router.put('/:id', updateOffboardingHandler)
-router.patch('/:id/items/:key', updateOffboardingItem)
-router.delete('/:id', deleteOffboarding)
+router.get('/', allow('offboarding.read'), getOffboardings)
+router.get('/:id', allow('offboarding.read'), getOffboardingById)
+router.post('/', allow('offboarding.write'), createOffboarding)
+router.put('/:id', allow('offboarding.write'), updateOffboardingHandler)
+router.patch('/:id/items/:key', allow('offboarding.write'), updateOffboardingItem)
+router.delete('/:id', allow('offboarding.write'), deleteOffboarding)
 
 export default router

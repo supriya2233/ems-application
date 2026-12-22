@@ -1,13 +1,17 @@
 import Attendance from '../models/Attendance.js'
+import { WRITABLE, pickFields } from '../services/fields.js'
 import { findPage } from '../services/pagination.js'
+import { onDays, readDayRange } from '../services/listFilters.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { getLink, linkEmployee } from '../services/employeeLink.js'
 import { publishChange } from '../services/activity.js'
 
+// GET /api/attendance?date=2026-10-05  (or ?from=…&to=…; ?page/limit as usual)
 export const getAttendance = async (req, res) => {
+  const filter = onDays(readDayRange(req.query))
   res.status(200).json({
     success: true,
-    ...(await findPage(Attendance, {}, { date: -1, createdAt: -1 }, req.query)),
+    ...(await findPage(Attendance, filter, { date: -1, createdAt: -1 }, req.query)),
   })
 }
 
@@ -29,7 +33,7 @@ export const getAttendanceById = async (req, res) => {
 }
 
 export const createAttendance = async (req, res) => {
-  const body = { ...req.body }
+  const body = pickFields(req.body, WRITABLE.attendance)
   await linkEmployee(body, getLink(Attendance))
 
   const attendance = await Attendance.create(body)
@@ -43,7 +47,7 @@ export const createAttendance = async (req, res) => {
 }
 
 export const updateAttendance = async (req, res) => {
-  const body = { ...req.body }
+  const body = pickFields(req.body, WRITABLE.attendance)
   await linkEmployee(body, getLink(Attendance), { isUpdate: true })
 
   const before = await Attendance.findById(req.params.id).lean()

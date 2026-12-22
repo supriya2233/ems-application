@@ -345,6 +345,7 @@
 
 .form-grid label,
 .form-group label,
+.form-group .form-label,
 .form-field label {
   display: flex;
   flex-direction: column;
@@ -1589,4 +1590,116 @@
   clip-path: inset(50%) !important;
   white-space: nowrap !important;
   border: 0 !important;
+}
+
+/* ---------- Alerts: success ---------- */
+
+.ui-alert-success {
+  background: var(--color-success-soft);
+  border-color: color-mix(in srgb, var(--color-success) 30%, transparent);
+}
+
+/* ---------- Employee CSV import ---------- */
+
+.import-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body-sm);
+}
+
+.import-intro p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+
+.import-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.import-file-name {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body-sm);
+  overflow-wrap: anywhere;
+}
+
+.import-report-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  font-size: var(--font-size-body-sm);
+}
+
+.import-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.import-table {
+  max-height: 360px;
+  overflow: auto;
+  box-shadow: none;
+}
+
+.import-table .ui-table {
+  min-width: 560px;
+}
+
+.import-table td {
+  vertical-align: top;
+}
+
+.import-ok,
+.import-issues li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: var(--font-size-body-sm);
+}
+
+.import-ok {
+  color: var(--color-success-text);
+}
+
+.import-ok svg,
+.import-issues svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.import-issues {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.import-issues li + li {
+  margin-top: 4px;
+}
+
+.import-error {
+  color: var(--color-error-text);
+}
+
+.import-warning {
+  color: var(--color-warning-text);
+}
+
+.page-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }

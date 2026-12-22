@@ -1,12 +1,16 @@
 import Employee from '../models/Employee.js'
 import Onboarding from '../models/Onboarding.js'
 import Recruitment from '../models/Recruitment.js'
+import Salary from '../models/Salary.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { publishChange } from './activity.js'
 import { assertDepartmentExists } from './employeeLink.js'
 import { publish } from './events.js'
 import { assignId } from './idService.js'
-import { dayKey, fromDayKey } from './leaveRules.js'
+import { dayKey, fromDayKey, todayKey } from './leaveRules.js'
+import { monthKey, salaryProblem } from './salaryRules.js'
+import { formatMoney } from './money.js'
+import { inTransaction } from './transactions.js'
 import { prepareOnboarding } from './onboardingService.js'
 
 const EMPLOYMENT_TYPES = ['Full-time', 'Part-time', 'Contract', 'Intern']
@@ -43,6 +47,28 @@ export function hireDetails(candidate, input = {}) {
 }
 
 /*
+ * Optional starting pay from the Hire form → a "Joining" salary entry
+ * from the joining month, or null when the basic was left empty.
+ */
+export function startingSalary(input, joiningDate) {
+  const pay = input?.salary
+  if (!pay || pay.basic === '' || pay.basic === null || pay.basic === undefined) return null
+
+  const toRupees = (value) => (value === '' || value === null || value === undefined ? 0 : Number(value))
+  const entry = {
+    effectiveMonth: monthKey(joiningDate),
+    basic: toRupees(pay.basic),
+    allowances: toRupees(pay.allowances),
+    deductions: toRupees(pay.deductions),
+    reason: 'Joining',
+    note: 'Set when hired',
+  }
+  const problem = salaryProblem(entry, { joiningMonth: entry.effectiveMonth, today: todayKey(), existing: [] })
+  if (problem) throw new AppError(400, `Starting pay: ${problem}`)
+  return entry
+}
+
+/*
  * The "Hire" action: one click does four things.
  *   1. creates the Employee (status "Onboarding")
  *   2. creates their Onboarding record with the dated checklist
@@ -53,7 +79,7 @@ export function hireDetails(candidate, input = {}) {
  * usually isn't, so if a later step fails the earlier ones are
  * undone by hand ("compensation").
  */
-export async function hireCandidate(candidateId, input) {
+async function hireCandidateNow(candidateId, input) {
   const candidate = await Recruitment.findById(candidateId).lean()
   if (!candidate) throw new AppError(404, 'Candidate not found')
 
@@ -65,6 +91,7 @@ export async function hireCandidate(candidateId, input) {
   }
 
   const details = hireDetails(candidate, input)
+  const salary = startingSalary(input, details.joiningDate)
   await assertDepartmentExists(details.department)
 
   if (await Employee.exists({ email: details.email })) {
@@ -86,12 +113,16 @@ export async function hireCandidate(candidateId, input) {
 
   let employee = null
   let onboarding = null
+  let salaryEntry = null
 
   try {
     // 1. Employee
     const employeeBody = { ...details, status: 'Onboarding', candidateId: candidate.candidateId }
     await assignId('employees', Employee, employeeBody)
     employee = await Employee.create(employeeBody)
+
+    // 1b. Starting pay, if it was filled in
+    if (salary) salaryEntry = await Salary.create({ ...salary, employeeId: employee.employeeId, createdBy: input.actor || 'System' })
 
     // 2. Onboarding checklist
     const onboardingBody = prepareOnboarding({
@@ -131,12 +162,25 @@ export async function hireCandidate(candidateId, input) {
     })
     publishChange('employees', 'created', null, employee, { notify: false })
     publishChange('onboarding', 'created', null, onboarding, { notify: false })
+    if (salaryEntry) {
+      publish({
+        type: 'payroll.salary-set',
+        module: 'payroll',
+        action: 'salary-set',
+        summary: `Set ${employee.name}'s starting salary: ${formatMoney(salary.basic)} basic + ${formatMoney(salary.allowances)} allowances (Joining)`,
+        employeeId: employee.employeeId,
+        entityId: String(salaryEntry._id),
+        link: `/employees/${employee.employeeId}`,
+        notify: null,
+      })
+    }
 
     return { employee: employee.toObject(), onboarding: onboarding.toObject(), candidate: hiredCandidate }
   } catch (error) {
     // Undo every step, newest first, so nothing is left half-done:
     // the candidate goes back to Selected and can be hired again.
     if (onboarding) await Onboarding.deleteOne({ _id: onboarding._id }).catch(() => {})
+    if (salaryEntry) await Salary.deleteOne({ _id: salaryEntry._id }).catch(() => {})
     if (employee) await Employee.deleteOne({ _id: employee._id }).catch(() => {})
     await Recruitment.updateOne(
       { _id: candidate._id, status: 'Hired', hiredAt: claimedAt },
@@ -148,3 +192,6 @@ export async function hireCandidate(candidateId, input) {
     throw error
   }
 }
+
+/* All or nothing: employee, starting pay, onboarding and candidate (services/transactions.js) */
+export const hireCandidate = (candidateId, input) => inTransaction(() => hireCandidateNow(candidateId, input))

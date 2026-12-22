@@ -1,14 +1,14 @@
+import { can } from '../services/permissions.js'
 import Employee from '../models/Employee.js'
 import Offboarding from '../models/Offboarding.js'
 import Leave from '../models/Leave.js'
-import Attendance from '../models/Attendance.js'
-import Payroll from '../models/Payroll.js'
+import { attendanceCounts, payrollTotals } from '../services/analyticsQueries.js'
 import Task from '../models/Task.js'
 import { LEAVE_TYPES, fromDayKey, startOfToday, todayKey } from '../services/leaveRules.js'
 import { getSettings } from '../services/settingsService.js'
 import {
-  attendanceByMonth,
-  attendanceSummary,
+  attendanceByMonthFromCounts,
+  attendanceSummaryFromCounts,
   attritionRate,
   averageTenure,
   countBy,
@@ -16,7 +16,7 @@ import {
   leaveByMonth,
   leavingDates,
   monthRange,
-  payrollByMonth,
+  payrollByMonthFromTotals,
   tasksByDepartment,
 } from '../services/analyticsRules.js'
 
@@ -35,13 +35,15 @@ export const getAnalytics = async (req, res) => {
   const from = fromDayKey(range[0].startKey)
   const to = fromDayKey(range.at(-1).endKey)
 
-  const [employees, offboardings, leaves, attendance, payrolls, tasks, settings] = await Promise.all([
-    Employee.find().lean(),
-    Offboarding.find().lean(),
-    Leave.find({ status: 'Approved', from: { $lte: to }, to: { $gte: from } }).lean(),
-    Attendance.find({ date: { $gte: from, $lte: to } }).lean(),
-    Payroll.find({ month: { $in: range.map((month) => month.long) } }).lean(),
-    Task.find().lean(),
+  // Only the fields the charts use; attendance and payroll are
+  // counted by the database (services/analyticsQueries.js).
+  const [employees, offboardings, leaves, attendance, payrollTotalsByMonth, tasks, settings] = await Promise.all([
+    Employee.find({}, { employeeId: 1, status: 1, department: 1, employmentType: 1, joiningDate: 1, updatedAt: 1 }).lean(),
+    Offboarding.find({}, { employeeId: 1, status: 1, lastWorkingDay: 1 }).lean(),
+    Leave.find({ status: 'Approved', from: { $lte: to }, to: { $gte: from } }, { status: 1, type: 1, from: 1, to: 1 }).lean(),
+    attendanceCounts(from, to),
+    payrollTotals(range.map((month) => month.long)),
+    Task.find({}, { department: 1, status: 1, dueDate: 1 }).lean(),
     getSettings(),
   ])
 
@@ -49,8 +51,10 @@ export const getAnalytics = async (req, res) => {
   const trend = headcountTrend(employees, left, range)
   const current = employees.filter((person) => person.status !== 'Inactive')
   const leave = leaveByMonth(leaves, range, settings, LEAVE_TYPES)
-  const payroll = payrollByMonth(payrolls, range)
+  const payroll = payrollByMonthFromTotals(payrollTotalsByMonth, range)
   const lastPaid = [...payroll].reverse().find((item) => item.net > 0) || null
+  // Salary totals are for roles with payroll access only.
+  const showPayroll = can(req.user, 'payroll.read')
 
   res.status(200).json({
     success: true,
@@ -65,18 +69,18 @@ export const getAnalytics = async (req, res) => {
         attritionRate: attritionRate(trend),
         averageTenureYears: averageTenure(employees, todayKey()),
         leaveDays: leave.reduce((sum, item) => sum + item.total, 0),
-        attendanceRate: attendanceSummary(attendance, ATTENDANCE_STATUSES).rate,
-        lastPayroll: lastPaid && { month: lastPaid.month, label: lastPaid.label, net: lastPaid.net, people: lastPaid.people },
+        attendanceRate: attendanceSummaryFromCounts(attendance, ATTENDANCE_STATUSES).rate,
+        lastPayroll: showPayroll && lastPaid ? { month: lastPaid.month, label: lastPaid.label, net: lastPaid.net, people: lastPaid.people } : null,
       },
       headcount: trend,
       departments: countBy(current, 'department'),
       employmentTypes: countBy(current, 'employmentType', EMPLOYMENT_TYPES),
       leave: { types: LEAVE_TYPES, months: leave },
       attendance: {
-        ...attendanceSummary(attendance, ATTENDANCE_STATUSES),
-        months: attendanceByMonth(attendance, range),
+        ...attendanceSummaryFromCounts(attendance, ATTENDANCE_STATUSES),
+        months: attendanceByMonthFromCounts(attendance, range),
       },
-      payroll,
+      payroll: showPayroll ? payroll : null,
       tasks: tasksByDepartment(tasks, todayKey()),
     },
   })

@@ -88,9 +88,9 @@ function OnboardingCard({ record, asset, busyStep, highlighted, onToggle, onView
                 id={id}
                 type="checkbox"
                 checked={step.done}
-                disabled={busy}
+                disabled={busy || !onToggle}
                 aria-describedby={`${id}-when`}
-                onChange={(event) => onToggle(record, step.key, event.target.checked)}
+                onChange={(event) => onToggle?.(record, step.key, event.target.checked)}
               />
               <label htmlFor={id}>
                 <span className="onboarding-step-label">{step.label}</span>
@@ -119,15 +119,18 @@ function OnboardingCard({ record, asset, busyStep, highlighted, onToggle, onView
 
       <footer className="onboarding-card-actions">
         <Button size="small" variant="secondary" onClick={() => onView(record)}>View</Button>
-        <Button size="small" variant="secondary" onClick={() => onEdit(record)}>Edit</Button>
-        <Button
-          size="small"
-          variant="ghost"
-          aria-label={`Delete onboarding for ${record.employeeName}`}
-          onClick={() => onDelete(record)}
-        >
-          Delete
-        </Button>
+        {/* No handlers: this role can only look (see pages/Onboarding.jsx). */}
+        {onEdit && <Button size="small" variant="secondary" onClick={() => onEdit(record)}>Edit</Button>}
+        {onDelete && (
+          <Button
+            size="small"
+            variant="ghost"
+            aria-label={`Delete onboarding for ${record.employeeName}`}
+            onClick={() => onDelete(record)}
+          >
+            Delete
+          </Button>
+        )}
       </footer>
     </article>
   )

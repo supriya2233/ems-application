@@ -29,6 +29,7 @@ import {
 } from '../services/announcementService'
 import { getDepartments } from '../services/departmentService'
 import { timeAgo } from '../utils/timeAgo'
+import { useAuth } from '../components/auth/authContext'
 
 const EVERYONE = 'Everyone'
 
@@ -49,6 +50,7 @@ const LONG_BODY = 280
 const isRecent = (date) => Date.now() - new Date(date).getTime() < NEW_FOR_DAYS * 86400000
 
 function Announcements() {
+  const canEdit = useAuth().can('announcements.write')
   const toast = useToast()
   const confirm = useConfirm()
   const refreshKey = useLiveRefresh(['announcements', 'departments'])
@@ -214,9 +216,9 @@ function Announcements() {
           key={item._id}
           item={item}
           busy={busyId === item._id}
-          onEdit={() => openEdit(item)}
-          onPin={() => togglePin(item)}
-          onDelete={() => handleDelete(item)}
+          onEdit={canEdit ? () => openEdit(item) : null}
+          onPin={canEdit ? () => togglePin(item) : null}
+          onDelete={canEdit ? () => handleDelete(item) : null}
         />
       ))}
     </ul>
@@ -229,9 +231,11 @@ function Announcements() {
         title="Announcements"
         description="Company news, policy updates and events, for everyone or a single team."
         action={
-          <Button icon={<Plus size={16} />} onClick={openCreate}>
-            New announcement
-          </Button>
+          canEdit && (
+            <Button icon={<Plus size={16} />} onClick={openCreate}>
+              New announcement
+            </Button>
+          )
         }
       />
 
@@ -277,7 +281,7 @@ function Announcements() {
             icon={<Megaphone size={22} strokeWidth={1.75} />}
             title="No announcements yet"
             description="Share news, a policy change or an upcoming event. Pinned posts stay at the top for everyone."
-            action={<Button icon={<Plus size={16} />} onClick={openCreate}>Post the first announcement</Button>}
+            action={canEdit && <Button icon={<Plus size={16} />} onClick={openCreate}>Post the first announcement</Button>}
           />
         </section>
       ) : !visible.length ? (
@@ -418,6 +422,7 @@ function AnnouncementCard({ item, busy, onEdit, onPin, onDelete }) {
             {item.author} · <time dateTime={item.publishedAt} title={new Date(item.publishedAt).toLocaleString('en-IN')}>{timeAgo(item.publishedAt)}</time>
           </span>
 
+          {onEdit && (
           <div className="ann-actions">
             <Button
               size="small"
@@ -447,6 +452,7 @@ function AnnouncementCard({ item, busy, onEdit, onPin, onDelete }) {
               title="Delete"
             />
           </div>
+          )}
         </div>
       </div>
     </li>

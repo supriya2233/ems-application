@@ -622,3 +622,17 @@
     justify-content: center;
   }
 }
+
+/* Optional starting pay on the Hire form */
+.hire-pay {
+  margin: var(--space-4) 0 0;
+  padding: var(--space-3) var(--space-4) 0;
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.hire-pay legend {
+  padding: 0 var(--space-1);
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-medium);
+}

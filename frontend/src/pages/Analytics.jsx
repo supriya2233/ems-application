@@ -118,7 +118,8 @@ function AnalyticsBody({ data, months, busy }) {
     .sort((a, b) => b.days - a.days)[0]
 
   const attendanceItems = withColors(attendance.byStatus)
-  const payrollTotal = payroll.reduce((sum, row) => sum + row.net, 0)
+  // null when this role has no payroll access (the server leaves it out)
+  const payrollTotal = payroll ? payroll.reduce((sum, row) => sum + row.net, 0) : 0
 
   const taskSeries = [
     { key: 'onTrack', label: 'Open, on track', color: seriesColor(0) },
@@ -301,38 +302,40 @@ function AnalyticsBody({ data, months, busy }) {
           <SegmentBar items={attendanceItems} />
         </ChartCard>
 
-        <ChartCard
-          className="span-7"
-          title="Payroll cost"
-          description={
-            payrollTotal
-              ? `${formatMoney(payrollTotal)} net pay over the period. Last run: ${summary.lastPayroll.label}, ${people(summary.lastPayroll.people)}.`
-              : ''
-          }
-          empty={
-            payrollTotal ? null : (
-              <EmptyChart text="No payroll processed in this period yet." link="/payroll" linkText="Open Payroll" />
-            )
-          }
-          table={{
-            columns: [
-              { key: 'label', label: 'Month' },
-              { key: 'people', label: 'People paid', align: 'right' },
-              { key: 'netText', label: 'Net pay', align: 'right' },
-            ],
-            rows: payroll.map((row) => ({ ...row, key: row.month, netText: formatMoney(row.net) })),
-          }}
-        >
-          <ColumnChart
-            data={payroll.map((row) => ({ ...row, longLabel: row.label }))}
-            series={[{ key: 'net', label: 'Net pay', color: seriesColor(0) }]}
-            format={formatMoney}
-            label="Net payroll by month"
-          />
-        </ChartCard>
+        {payroll && (
+          <ChartCard
+            className="span-7"
+            title="Payroll cost"
+            description={
+              payrollTotal
+                ? `${formatMoney(payrollTotal)} net pay over the period. Last run: ${summary.lastPayroll.label}, ${people(summary.lastPayroll.people)}.`
+                : ''
+            }
+            empty={
+              payrollTotal ? null : (
+                <EmptyChart text="No payroll processed in this period yet." link="/payroll" linkText="Open Payroll" />
+              )
+            }
+            table={{
+              columns: [
+                { key: 'label', label: 'Month' },
+                { key: 'people', label: 'People paid', align: 'right' },
+                { key: 'netText', label: 'Net pay', align: 'right' },
+              ],
+              rows: payroll.map((row) => ({ ...row, key: row.month, netText: formatMoney(row.net) })),
+            }}
+          >
+            <ColumnChart
+              data={payroll.map((row) => ({ ...row, longLabel: row.label }))}
+              series={[{ key: 'net', label: 'Net pay', color: seriesColor(0) }]}
+              format={formatMoney}
+              label="Net payroll by month"
+            />
+          </ChartCard>
+        )}
 
         <ChartCard
-          className="span-5"
+          className={payroll ? 'span-5' : 'span-12'}
           title="Tasks by department"
           description={
             tasks.length

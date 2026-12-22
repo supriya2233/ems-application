@@ -88,9 +88,9 @@ function OffboardingCard({ record, busyKey, highlighted, onToggle, onEdit, onDel
                 id={id}
                 type="checkbox"
                 checked={item.done}
-                disabled={locked}
+                disabled={locked || !onToggle}
                 aria-describedby={`${id}-when`}
-                onChange={(event) => onToggle(record, item, event.target.checked)}
+                onChange={(event) => onToggle?.(record, item, event.target.checked)}
               />
               <label htmlFor={id}>
                 <span className="onboarding-step-label">
@@ -121,15 +121,18 @@ function OffboardingCard({ record, busyKey, highlighted, onToggle, onEdit, onDel
         {record.payrollId && (
           <Link className="ui-button ui-button-secondary ui-button-small" to="/payroll">Settlement in Payroll</Link>
         )}
-        <Button size="small" variant="secondary" onClick={() => onEdit(record)}>Edit</Button>
-        <Button
-          size="small"
-          variant="ghost"
-          aria-label={`Delete offboarding for ${record.employeeName}`}
-          onClick={() => onDelete(record)}
-        >
-          Delete
-        </Button>
+        {/* No handlers: this role can only look (see pages/Offboarding.jsx). */}
+        {onEdit && <Button size="small" variant="secondary" onClick={() => onEdit(record)}>Edit</Button>}
+        {onDelete && (
+          <Button
+            size="small"
+            variant="ghost"
+            aria-label={`Delete offboarding for ${record.employeeName}`}
+            onClick={() => onDelete(record)}
+          >
+            Delete
+          </Button>
+        )}
       </footer>
     </article>
   )

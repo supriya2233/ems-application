@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Calculator, CircleCheck, IndianRupee, Plus, ReceiptIndianRupee, Wallet } from 'lucide-react'
+import { Calculator, CircleCheck, IndianRupee, ReceiptIndianRupee, Wallet } from 'lucide-react'
 
 import Badge from '../components/common/Badge'
 import Button from '../components/common/Button'
 import DataTable from '../components/common/DataTable'
-import EmployeePicker from '../components/common/EmployeePicker'
 import EmptyState from '../components/common/EmptyState'
-import Modal from '../components/common/Modal'
 import PageHeader from '../components/common/PageHeader'
 import SearchBar from '../components/common/SearchBar'
 import StatCard from '../components/common/StatCard'
@@ -16,7 +14,6 @@ import { useConfirm, useToast } from '../components/common/feedbackContext'
 import { useLiveRefresh } from '../components/live/liveEventsContext'
 import { getEmployees } from '../services/employeeService'
 import {
-  createPayroll,
   deletePayroll,
   getPayroll,
   getPayrollMonths,
@@ -33,15 +30,6 @@ const thisMonth = () => {
   const now = new Date()
   return `${MONTH_NAMES[now.getMonth()]} ${now.getFullYear()}`
 }
-
-const emptyForm = (month) => ({
-  employeeId: '',
-  month,
-  basic: '',
-  allowances: '',
-  deductions: '',
-  status: 'Draft',
-})
 
 function Payroll() {
   const confirm = useConfirm()
@@ -60,8 +48,6 @@ function Payroll() {
 
   const [showGenerate, setShowGenerate] = useState(false)
   const [selected, setSelected] = useState(null)
-  const [form, setForm] = useState(null) // manual "Add record" form
-  const [saving, setSaving] = useState(false)
   const [running, setRunning] = useState(false)
 
   const refreshKey = useLiveRefresh(['payroll', 'employees', 'leave'])
@@ -198,28 +184,6 @@ function Payroll() {
     }
   }
 
-  const handleAdd = async (event) => {
-    event.preventDefault()
-    setSaving(true)
-    try {
-      const created = await createPayroll({
-        employeeId: form.employeeId,
-        month: form.month,
-        basic: Number(form.basic),
-        allowances: Number(form.allowances || 0),
-        deductions: Number(form.deductions || 0),
-        status: form.status,
-      })
-      if (created.month === month) setRecords((current) => [created, ...current])
-      toast.success(`Payroll added for ${created.employeeName}`)
-      setForm(null)
-    } catch (err) {
-      toast.error(err.message || 'Failed to create payroll')
-    } finally {
-      setSaving(false)
-    }
-  }
-
   /* ---------------- Table ---------------- */
 
   const columns = [
@@ -258,14 +222,17 @@ function Payroll() {
       render: (record) => (
         <div className="table-actions">
           <Button size="small" variant="secondary" onClick={() => setSelected(record)}>View</Button>
-          <Button
-            size="small"
-            variant="ghost"
-            aria-label={`Delete ${record.employeeName}’s payroll`}
-            onClick={() => handleDelete(record)}
-          >
-            Delete
-          </Button>
+          {/* Paid payslips are part of the pay history and stay. */}
+          {record.status !== 'Processed' && (
+            <Button
+              size="small"
+              variant="ghost"
+              aria-label={`Delete ${record.employeeName}’s payroll`}
+              onClick={() => handleDelete(record)}
+            >
+              Delete
+            </Button>
+          )}
         </div>
       ),
     },
@@ -286,9 +253,6 @@ function Payroll() {
                 <option key={label} value={label}>{label}</option>
               ))}
             </select>
-            <Button variant="secondary" icon={<Plus size={16} aria-hidden="true" />} onClick={() => setForm(emptyForm(month))}>
-              Add record
-            </Button>
             <Button icon={<Calculator size={16} aria-hidden="true" />} onClick={() => setShowGenerate(true)}>
               Generate payroll
             </Button>
@@ -366,7 +330,7 @@ function Payroll() {
               description={
                 isFiltered
                   ? 'Try a different search or filter.'
-                  : 'Generate it for everyone in one go: salaries are copied from last time and adjusted for unpaid leave and absences.'
+                  : 'Generate it for everyone in one go: pay comes from each person’s salary, adjusted for unpaid leave and absences.'
               }
               action={!isFiltered && <Button onClick={() => setShowGenerate(true)}>Generate payroll</Button>}
             />
@@ -393,75 +357,6 @@ function Payroll() {
           onChanged={replace}
           onDelete={handleDelete}
         />
-      )}
-
-      {form && (
-        <Modal title="Add payroll record" onClose={() => !saving && setForm(null)}>
-          <form onSubmit={handleAdd}>
-            <p className="hire-help payroll-form-help">
-              For one-off entries. To pay everyone, use Generate payroll; it works out unpaid leave and absences for you.
-            </p>
-            <div className="form-grid">
-              <div className="form-group">
-                <label htmlFor="payroll-employee">Employee</label>
-                <EmployeePicker
-                  id="payroll-employee"
-                  value={form.employeeId}
-                  onChange={(employee) => setForm((current) => ({ ...current, employeeId: employee?.employeeId || '' }))}
-                  required
-                />
-              </div>
-              <div className="form-group">
-                <label htmlFor="payroll-form-month">Month</label>
-                <select
-                  id="payroll-form-month"
-                  value={form.month}
-                  onChange={(event) => setForm((current) => ({ ...current, month: event.target.value }))}
-                >
-                  {months.map((label) => <option key={label} value={label}>{label}</option>)}
-                </select>
-              </div>
-              {[
-                ['basic', 'Basic salary', true],
-                ['allowances', 'Allowances', false],
-                ['deductions', 'Deductions', false],
-              ].map(([field, label, required]) => (
-                <div className="form-group" key={field}>
-                  <label htmlFor={`payroll-${field}`}>{label}</label>
-                  <input
-                    id={`payroll-${field}`}
-                    type="number"
-                    min="0"
-                    inputMode="numeric"
-                    required={required}
-                    value={form[field]}
-                    onChange={(event) => setForm((current) => ({ ...current, [field]: event.target.value }))}
-                  />
-                </div>
-              ))}
-              <div className="form-group">
-                <label htmlFor="payroll-status">Status</label>
-                <select
-                  id="payroll-status"
-                  value={form.status}
-                  onChange={(event) => setForm((current) => ({ ...current, status: event.target.value }))}
-                >
-                  {STATUSES.map((name) => <option key={name} value={name}>{name}</option>)}
-                </select>
-              </div>
-              <div className="form-group">
-                <span className="detail-label">Net</span>
-                <output className="form-static payroll-net">
-                  {formatMoney(Number(form.basic || 0) + Number(form.allowances || 0) - Number(form.deductions || 0))}
-                </output>
-              </div>
-            </div>
-            <div className="modal-actions">
-              <Button variant="secondary" onClick={() => setForm(null)} disabled={saving}>Cancel</Button>
-              <Button type="submit" loading={saving} disabled={!form.employeeId}>Add record</Button>
-            </div>
-          </form>
-        </Modal>
       )}
     </div>
   )

@@ -11,18 +11,31 @@
  * needs no extra library. Actions still go through the normal API.
  */
 
-const clients = new Set()
+import { visibleEvent } from './permissions.js'
+
+// Open streams: response → the signed-in user it belongs to.
+const clients = new Map()
 
 /* Format one SSE message (pure, tested). */
 export function formatSSE(eventName, data) {
   return `event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`
 }
 
+/*
+ * Each tab gets only what its user may see (services/permissions.js:
+ * a manager gets no payroll events, an employee only their own).
+ */
 export function broadcast(eventName, data) {
-  const message = formatSSE(eventName, data)
+  const messages = new Map() // role + employee → formatted text, built once
 
-  for (const res of clients) {
-    res.write(message)
+  for (const [res, user] of clients) {
+    const key = `${user.role}|${user.employeeId || ''}`
+    if (!messages.has(key)) {
+      const visible = visibleEvent(user, eventName, data)
+      messages.set(key, visible ? formatSSE(eventName, visible) : null)
+    }
+    const message = messages.get(key)
+    if (message) res.write(message)
   }
 }
 
@@ -32,7 +45,7 @@ export function clientCount() {
 
 /* On shutdown: tell every open tab the stream is ending and close it. */
 export function closeAllClients() {
-  for (const res of clients) {
+  for (const res of clients.keys()) {
     try {
       res.end()
     } catch {
@@ -42,7 +55,21 @@ export function closeAllClients() {
   clients.clear()
 }
 
-/* GET /api/stream */
+/* A user signed out everywhere / was switched off: close their tabs' streams. */
+export function closeStreamsFor(userId) {
+  for (const [res, user] of clients) {
+    if (String(user._id) === String(userId)) {
+      clients.delete(res)
+      try {
+        res.end()
+      } catch {
+        // already gone
+      }
+    }
+  }
+}
+
+/* GET /api/stream (signed-in users only, see server.js) */
 export function streamHandler(req, res) {
   res.set({
     'Content-Type': 'text/event-stream',
@@ -55,7 +82,7 @@ export function streamHandler(req, res) {
   res.write('retry: 3000\n\n')
   res.write(formatSSE('ready', { at: new Date().toISOString() }))
 
-  clients.add(res)
+  clients.set(res, req.user)
 
   // A comment line every 25 s keeps proxies from closing an
   // idle connection.

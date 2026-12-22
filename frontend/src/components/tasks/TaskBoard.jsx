@@ -164,9 +164,11 @@ function TaskCard({ task, dragging, onDragStart, onDragEnd, onStatusChange, onEd
         <Button size="small" variant="secondary" onClick={() => onEdit(task)} aria-label={`Edit ${task.title}`}>
           Edit
         </Button>
-        <Button size="small" variant="ghost" onClick={() => onDelete(task._id)} aria-label={`Delete ${task.title}`}>
-          Delete
-        </Button>
+        {onDelete && (
+          <Button size="small" variant="ghost" onClick={() => onDelete(task._id)} aria-label={`Delete ${task.title}`}>
+            Delete
+          </Button>
+        )}
       </div>
     </li>
   )

@@ -1,4 +1,5 @@
 import Performance from '../models/Performance.js'
+import { WRITABLE, pickFields } from '../services/fields.js'
 import { findPage } from '../services/pagination.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { assignId } from '../services/idService.js'
@@ -29,7 +30,7 @@ export const getPerformanceById = async (req, res) => {
 }
 
 export const createPerformance = async (req, res) => {
-  const body = { ...req.body }
+  const body = pickFields(req.body, WRITABLE.performance)
   await linkEmployee(body, getLink(Performance))
   await assignId('performance', Performance, body)
 
@@ -44,8 +45,7 @@ export const createPerformance = async (req, res) => {
 }
 
 export const updatePerformance = async (req, res) => {
-  const body = { ...req.body }
-  delete body.reviewId // IDs never change after creation
+  const body = pickFields(req.body, WRITABLE.performance)
   await linkEmployee(body, getLink(Performance), { isUpdate: true })
 
   const before = await Performance.findById(req.params.id).lean()

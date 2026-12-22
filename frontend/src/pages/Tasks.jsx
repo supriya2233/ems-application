@@ -16,10 +16,13 @@ import { useConfirm, useToast } from '../components/common/feedbackContext'
 import { useLiveRefresh } from '../components/live/liveEventsContext'
 import { createTask, deleteTask, getTasks, updateTask } from '../services/taskService'
 import { PRIORITY_TONE, TASK_PRIORITIES, TASK_STATUSES, formatDue, isOverdue } from '../utils/tasks'
+import { useAuth } from '../components/auth/authContext'
 
 const VIEW_KEY = 'ems.tasks.view'
 
 function Tasks() {
+  const { can } = useAuth()
+  const canDelete = can('tasks.delete')
   const confirm = useConfirm()
   const toast = useToast()
 
@@ -218,9 +221,11 @@ function Tasks() {
           <Button size="small" variant="secondary" onClick={() => setEditingTask(task)} aria-label={`Edit ${task.title}`}>
             Edit
           </Button>
-          <Button size="small" variant="ghost" onClick={() => handleDeleteTask(task._id)} aria-label={`Delete ${task.title}`}>
-            Delete
-          </Button>
+          {canDelete && (
+            <Button size="small" variant="ghost" onClick={() => handleDeleteTask(task._id)} aria-label={`Delete ${task.title}`}>
+              Delete
+            </Button>
+          )}
         </div>
       ),
     },
@@ -329,7 +334,7 @@ function Tasks() {
             onStatusChange={handleStatusChange}
             onAdd={(status) => setAdding({ status })}
             onEdit={setEditingTask}
-            onDelete={handleDeleteTask}
+            onDelete={canDelete ? handleDeleteTask : null}
           />
         )}
       </section>

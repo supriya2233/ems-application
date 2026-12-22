@@ -1,6 +1,6 @@
 /*
  * Payroll maths as pure functions (no database), so every rule
- * can be tested on its own (test/payroll.test.js).
+ * can be tested on its own (test/phase6.test.js).
  *
  * The idea: a monthly salary is earned per working day.
  *
@@ -97,14 +97,17 @@ export function unpaidLeaveDays(leaves, employedDays) {
   const days = new Set(employedDays)
   const counted = new Set()
 
-  for (const leave of leaves) {
-    if (leave.type !== 'Unpaid' || leave.status !== 'Approved') continue
-    for (const key of days) {
-      if (key >= dayKey(leave.from) && key <= dayKey(leave.to)) counted.add(key)
-    }
+  for (const key of days) {
+    if (leaves.some((leave) => isUnpaidDay(leave, key))) counted.add(key)
   }
 
   return counted.size
+}
+
+/* An approved Unpaid leave day, or a day beyond the balance made unpaid. */
+function isUnpaidDay(leave, key) {
+  if (leave.status !== 'Approved' || key < dayKey(leave.from) || key > dayKey(leave.to)) return false
+  return leave.type === 'Unpaid' || Boolean(leave.unpaidDates?.includes(key))
 }
 
 /*
@@ -114,9 +117,7 @@ export function unpaidLeaveDays(leaves, employedDays) {
  */
 export function absentDays(attendance, employedDays, leaves = []) {
   const days = new Set(employedDays)
-  const onUnpaidLeave = (key) =>
-    leaves.some((leave) => leave.type === 'Unpaid' && leave.status === 'Approved' &&
-      key >= dayKey(leave.from) && key <= dayKey(leave.to))
+  const onUnpaidLeave = (key) => leaves.some((leave) => isUnpaidDay(leave, key))
 
   const absent = new Set(
     attendance
@@ -140,22 +141,33 @@ export function calculatePay({
   employedDays = workingDays,
   unpaidDays = 0,
   absentDays: absences = 0,
+  rules = [],
 }) {
   const gross = Number(basic || 0) + Number(allowances || 0)
   const payableDays = Math.max(0, employedDays - unpaidDays - absences)
   const dayRate = workingDays > 0 ? gross / workingDays : 0
 
-  const earned = workingDays > 0 ? Math.round(gross * (payableDays / workingDays)) : 0
+  const share = workingDays > 0 ? payableDays / workingDays : 0
+  const earned = Math.round(gross * share)
   const lossOfPay = gross - earned
 
-  // Never pay below zero: extra deductions beyond the earned amount are capped.
+  // Never pay below zero: deductions beyond the earned amount are capped,
+  // the person's own regular deductions first, then the company rules.
   const other = Math.min(Number(otherDeductions || 0), earned)
-  const net = earned - other
+  let left = earned - other
+  const statutory = companyDeductions(rules, { earnedBasic: Math.round(Number(basic || 0) * share), earnedGross: earned })
+    .map((line) => {
+      const amount = Math.min(line.amount, left)
+      left -= amount
+      return { ...line, amount }
+    })
+  const statutoryTotal = statutory.reduce((total, line) => total + line.amount, 0)
+  const net = earned - other - statutoryTotal
 
   return {
     gross,
     net,
-    deductions: lossOfPay + other, // net = gross − deductions, as the Payroll model expects
+    deductions: lossOfPay + other + statutoryTotal, // net = gross − deductions, as the Payroll model expects
     breakdown: {
       workingDays,
       employedDays,
@@ -166,6 +178,76 @@ export function calculatePay({
       dayRate: Math.round(dayRate * 100) / 100,
       lossOfPay,
       otherDeductions: other,
+      statutory,
+      statutoryTotal,
     },
   }
 }
+
+/*
+ * Company-wide deductions (Settings → Payroll deductions), e.g.
+ *   { name: 'Provident Fund', kind: 'percent', value: 12, base: 'basic', cap: 1800 }
+ *   { name: 'Professional tax', kind: 'fixed', value: 200 }
+ * Percentages are of what was earned this month (after loss of pay),
+ * so a part month pays a part contribution. Disabled rules are skipped.
+ * → [{ name, amount }] in whole units
+ */
+export function companyDeductions(rules = [], { earnedBasic = 0, earnedGross = 0 } = {}) {
+  return rules
+    .filter((rule) => rule && rule.enabled !== false)
+    .map((rule) => {
+      let amount = rule.kind === 'percent'
+        ? Math.round(((rule.base === 'gross' ? earnedGross : earnedBasic) * Number(rule.value || 0)) / 100)
+        : Math.round(Number(rule.value || 0))
+      if (rule.cap !== null && rule.cap !== undefined && rule.cap !== '') amount = Math.min(amount, Number(rule.cap))
+      // Nothing earned, nothing deducted (e.g. a whole month unpaid).
+      if (earnedGross <= 0) amount = 0
+      return { name: rule.name, amount: Math.max(0, amount) }
+    })
+}
+
+export const MAX_DEDUCTION_RULES = 10
+
+/* Checks the rules from the Settings page: '' or what is wrong. */
+export function deductionRulesProblem(rules) {
+  if (!Array.isArray(rules)) return 'Deductions must be a list'
+  if (rules.length > MAX_DEDUCTION_RULES) return `At most ${MAX_DEDUCTION_RULES} deductions`
+  const names = new Set()
+  for (const [index, rule] of rules.entries()) {
+    const label = `Deduction ${index + 1}`
+    const name = String(rule?.name ?? '').trim()
+    if (!name) return `${label} needs a name`
+    if (name.length > 60) return `${label}: the name can be at most 60 characters`
+    if (names.has(name.toLowerCase())) return `There are two deductions called “${name}”`
+    names.add(name.toLowerCase())
+
+    const value = Number(rule.value)
+    if (rule.kind === 'percent') {
+      if (!(value > 0 && value <= 100) || Math.round(value * 100) !== value * 100) {
+        return `${name}: the percentage must be more than 0 and at most 100 (up to 2 decimals)`
+      }
+      if (!['basic', 'gross'].includes(rule.base)) return `${name}: choose whether it is a percentage of basic or of gross pay`
+    } else if (rule.kind === 'fixed') {
+      if (!Number.isInteger(value) || value <= 0) return `${name}: the amount must be a whole number more than 0`
+    } else {
+      return `${name}: choose a percentage or a fixed amount`
+    }
+
+    const hasCap = rule.cap !== null && rule.cap !== undefined && rule.cap !== ''
+    if (hasCap && (!Number.isInteger(Number(rule.cap)) || Number(rule.cap) <= 0)) {
+      return `${name}: the monthly maximum must be a whole number more than 0, or empty`
+    }
+  }
+  return ''
+}
+
+/* The rules as saved: trimmed, numbers as numbers, only known fields. */
+export const cleanDeductionRules = (rules) =>
+  rules.map((rule) => ({
+    name: String(rule.name).trim(),
+    kind: rule.kind,
+    value: Number(rule.value),
+    base: rule.kind === 'percent' ? rule.base : null,
+    cap: rule.cap === null || rule.cap === undefined || rule.cap === '' ? null : Number(rule.cap),
+    enabled: rule.enabled !== false,
+  }))

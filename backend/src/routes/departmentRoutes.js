@@ -1,4 +1,5 @@
 import express from 'express'
+import { allow } from '../middleware/auth.js'
 
 import {
   getDepartments,
@@ -10,10 +11,10 @@ import {
 
 const router = express.Router()
 
-router.get('/', getDepartments)
-router.get('/:id', getDepartmentById)
-router.post('/', createDepartment)
-router.put('/:id', updateDepartment)
-router.delete('/:id', deleteDepartment)
+router.get('/', allow('departments.read'), getDepartments)
+router.get('/:id', allow('departments.read'), getDepartmentById)
+router.post('/', allow('departments.write'), createDepartment)
+router.put('/:id', allow('departments.write'), updateDepartment)
+router.delete('/:id', allow('departments.write'), deleteDepartment)
 
 export default router

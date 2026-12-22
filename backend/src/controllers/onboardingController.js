@@ -1,4 +1,5 @@
 import Onboarding from '../models/Onboarding.js'
+import { WRITABLE, pickFields } from '../services/fields.js'
 import { findPage } from '../services/pagination.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { assignId } from '../services/idService.js'
@@ -30,7 +31,7 @@ export const getOnboardingById = async (req, res) => {
 }
 
 export const createOnboarding = async (req, res) => {
-  const body = { ...req.body }
+  const body = pickFields(req.body, WRITABLE.onboarding)
   await linkEmployee(body, getLink(Onboarding))
   await assignId('onboarding', Onboarding, body)
 
@@ -49,8 +50,7 @@ export const createOnboarding = async (req, res) => {
 }
 
 export const updateOnboarding = async (req, res) => {
-  const body = { ...req.body }
-  delete body.onboardingId // IDs never change after creation
+  const body = pickFields(req.body, WRITABLE.onboarding)
   await linkEmployee(body, getLink(Onboarding), { isUpdate: true })
 
   const before = await Onboarding.findById(req.params.id).lean()
