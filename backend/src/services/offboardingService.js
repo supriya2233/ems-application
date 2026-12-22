@@ -13,6 +13,8 @@ import {
   OFFBOARDING_REASONS,
   withAssetItems,
 } from './offboardingRules.js'
+import { formatMoney } from './money.js'
+import { inTransaction } from './transactions.js'
 import { createFinalSettlement } from './payrollService.js'
 
 const formatDay = (value) =>
@@ -149,7 +151,7 @@ export async function getOffboarding(id) {
  *   final settlement → the pro-rated last payroll is created
  * Ticking the last item finishes the offboarding.
  */
-export async function setItem(id, key, { done = true, condition, note = '' } = {}) {
+async function setItemNow(id, key, { done = true, condition, note = '' } = {}) {
   const before = await getOffboarding(id)
   if (before.status === 'Completed') {
     throw new AppError(409, 'This offboarding is finished; the checklist can’t change any more')
@@ -179,7 +181,7 @@ export async function setItem(id, key, { done = true, condition, note = '' } = {
     if (!employee) throw new AppError(409, `Employee ${before.employeeId} no longer exists`)
     const payroll = await createFinalSettlement(employee, before.lastWorkingDay)
     payrollId = String(payroll._id)
-    patch.note = patch.note || `${payroll.month}: ₹${Number(payroll.net).toLocaleString('en-IN')} net (${payroll.breakdown?.payableDays ?? '?'} of ${payroll.breakdown?.workingDays ?? '?'} working days)`
+    patch.note = patch.note || `${payroll.month}: ${formatMoney(payroll.net)} net (${payroll.breakdown?.payableDays ?? '?'} of ${payroll.breakdown?.workingDays ?? '?'} working days)`
   }
 
   // Update only this one item, in place ($ = the matched item), and
@@ -275,3 +277,6 @@ export async function leavingSoon(days = 14, today = startOfToday()) {
   const end = new Date(start.getTime() + days * 24 * 60 * 60 * 1000)
   return Offboarding.countDocuments({ status: { $ne: 'Completed' }, lastWorkingDay: { $gte: start, $lte: end } })
 }
+
+/* All or nothing: the tick and what it does (asset back, final pay, finishing) (services/transactions.js) */
+export const setItem = (id, key, options) => inTransaction(() => setItemNow(id, key, options))

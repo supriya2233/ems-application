@@ -59,11 +59,22 @@ test('publish stamps id, time, actor and the calling tab', () => {
   let received
   const listener = (event) => { received = event }
   bus.on('domain-event', listener)
-  requestContext.run({ clientId: 'tab-1' }, () => publish({ type: 'x.created' }))
+  requestContext.run({ clientId: 'tab-1', actor: 'Neha Kapoor' }, () => publish({ type: 'x.created' }))
   bus.off('domain-event', listener)
 
   assert.equal(received.type, 'x.created')
-  assert.equal(received.actor, 'Administrator')
+  assert.equal(received.actor, 'Neha Kapoor') // the signed-in person
   assert.equal(received.clientId, 'tab-1')
   assert.ok(received.id && received.at)
+})
+
+test('publish outside a request (scheduled jobs) is by "System"', () => {
+  let received
+  const listener = (event) => { received = event }
+  bus.on('domain-event', listener)
+  publish({ type: 'x.updated' })
+  bus.off('domain-event', listener)
+
+  assert.equal(received.actor, 'System')
+  assert.equal(received.clientId, null)
 })

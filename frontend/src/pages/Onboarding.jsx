@@ -29,6 +29,7 @@ import {
   ONBOARDING_STEPS,
   ONBOARDING_TYPES,
 } from '../utils/onboarding'
+import { useAuth } from '../components/auth/authContext'
 
 const initialForm = {
   onboardingId: '',
@@ -47,6 +48,7 @@ const initialForm = {
 const dayOf = (value) => (value ? String(new Date(value).toISOString()).slice(0, 10) : '')
 
 function Onboarding() {
+  const canEdit = useAuth().can('onboarding.write')
   const confirm = useConfirm()
   const toast = useToast()
   const [searchParams] = useSearchParams()
@@ -307,9 +309,11 @@ function Onboarding() {
         title="Onboarding"
         description="Checklists for new joiners. Each step has a due date, and the status follows the checklist."
         action={
-          <Button icon={<Plus size={16} aria-hidden="true" />} onClick={openAddModal}>
-            Start onboarding
-          </Button>
+          canEdit && (
+            <Button icon={<Plus size={16} aria-hidden="true" />} onClick={openAddModal}>
+              Start onboarding
+            </Button>
+          )
         }
       />
 
@@ -389,10 +393,10 @@ function Onboarding() {
                 asset={assetById[record.equipmentAssetId]}
                 busyStep={busy?.id === record._id ? busy.step : null}
                 highlighted={record._id === focusId}
-                onToggle={handleToggle}
+                onToggle={canEdit ? handleToggle : null}
                 onView={setViewRecord}
-                onEdit={openEditModal}
-                onDelete={handleDelete}
+                onEdit={canEdit ? openEditModal : null}
+                onDelete={canEdit ? handleDelete : null}
               />
             ))}
           </div>

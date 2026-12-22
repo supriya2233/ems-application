@@ -7,6 +7,7 @@
  * Columns carry a "type" (text, date, number, money, percent,
  * status) so the browser can format, total and export them.
  */
+import { can, forbidden } from './permissions.js'
 import Asset from '../models/Asset.js'
 import Attendance from '../models/Attendance.js'
 import Department from '../models/Department.js'
@@ -208,6 +209,7 @@ const REPORTS = {
 
   payroll: {
     title: 'Payroll register',
+    permission: 'payroll.read', // salaries: admins only
     category: 'Money',
     description: 'Basic pay, allowances, deductions and net pay per person for one month.',
     params: () => [{ key: 'month', label: 'Month', options: recentMonths() }],
@@ -324,11 +326,13 @@ const REPORTS = {
   },
 }
 
-export async function catalog() {
+const mayOpen = (report, user) => !user || !report.permission || can(user, report.permission)
+
+export async function catalog({ user } = {}) {
   const departments = (await Department.find().sort({ name: 1 }).lean()).map((d) => ({ value: d.name, label: d.name }))
   const ctx = { departments }
 
-  return Object.entries(REPORTS).map(([id, report]) => ({
+  return Object.entries(REPORTS).filter(([, report]) => mayOpen(report, user)).map(([id, report]) => ({
     id,
     title: report.title,
     category: report.category,
@@ -337,9 +341,10 @@ export async function catalog() {
   }))
 }
 
-export async function runReport(id, query = {}) {
+export async function runReport(id, query = {}, { user } = {}) {
   const report = REPORTS[id]
   if (!report) throw new AppError(404, 'There is no such report')
+  if (!mayOpen(report, user)) throw forbidden(user)
 
   const result = await report.run(query)
   const rows = result.rows

@@ -108,3 +108,32 @@ test('announcements are described for the activity log and notify', () => {
   assert.equal(pinned.type, 'announcements.pinned')
   assert.equal(describeChange('announcements', 'created', null, { ...doc, audience: 'Sales' }).summary.endsWith('for Sales'), true)
 })
+
+test('counted totals give the same answer as counting records', async () => {
+  const { attendanceByMonthFromCounts, attendanceSummaryFromCounts, countAttendance, payrollByMonthFromTotals, totalPayroll, monthRange } =
+    await import('../src/services/analyticsRules.js')
+  const months = monthRange(new Date(Date.UTC(2026, 9, 15)), 2) // Sep, Oct 2026
+  const records = [
+    { date: '2026-09-30T00:00:00Z', status: 'Present' },
+    { date: '2026-10-01T00:00:00Z', status: 'Present' },
+    { date: '2026-10-02T00:00:00Z', status: 'Absent' },
+    { date: '2026-10-03T00:00:00Z', status: 'WFH' },
+    { date: '2026-10-04T00:00:00Z', status: 'On Leave' },
+  ]
+  const groups = countAttendance(records)
+  assert.deepEqual(groups.find((g) => g.month === '2026-10' && g.status === 'Present'), { month: '2026-10', status: 'Present', count: 1 })
+  const statuses = ['Present', 'WFH', 'Late', 'Absent', 'On Leave']
+  assert.deepEqual(attendanceSummaryFromCounts(groups, statuses), attendanceSummary(records, statuses))
+  assert.equal(attendanceSummaryFromCounts(groups, statuses).rate, 75)
+  assert.deepEqual(attendanceByMonthFromCounts(groups, months).map((m) => m.rate), [100, 66.7])
+
+  const payslips = [
+    { month: 'October 2026', employeeId: 'EMP001', net: 50000 },
+    { month: 'October 2026', employeeId: 'EMP002', net: 40000 },
+    { month: 'October 2026', employeeId: 'EMP002', net: 1000 }, // final settlement too: one person
+  ]
+  const totals = totalPayroll(payslips)
+  assert.deepEqual(totals, [{ month: 'October 2026', net: 91000, people: 2 }])
+  assert.deepEqual(payrollByMonthFromTotals(totals, months), payrollByMonth(payslips, months))
+  assert.equal(payrollByMonthFromTotals(totals, months)[0].net, 0, 'no payslips in September')
+})

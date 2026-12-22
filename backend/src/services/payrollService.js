@@ -17,8 +17,10 @@ import {
   unpaidLeaveDays,
 } from './payrollRules.js'
 import { getSettings } from './settingsService.js'
+import { monthKey, salaryInForce } from './salaryRules.js'
+import { formatMoney } from './money.js'
+import { salariesByEmployee, salariesOf } from './salaryStore.js'
 
-const formatMoney = (value) => `₹${Number(value || 0).toLocaleString('en-IN')}`
 
 /* Months for the picker (newest first). */
 export async function getPayrollMonths(today = startOfToday()) {
@@ -27,28 +29,21 @@ export async function getPayrollMonths(today = startOfToday()) {
 }
 
 /*
- * Salary to use when generating: what was typed into the Generate
- * form, otherwise the person's most recent payroll record.
+ * The pay for a month comes from the person's salary history: the
+ * entry in force that month (services/salaryRules.js). There is no
+ * other source: payslips never copy each other.
  */
-function salaryFor(employeeId, latest, typed) {
-  if (typed && Number(typed.basic) > 0) {
-    return {
-      basic: Number(typed.basic),
-      allowances: Number(typed.allowances || 0),
-      otherDeductions: Number(typed.otherDeductions || 0),
-      source: 'Entered now',
-    }
-  }
+function salaryFor(entries, month) {
+  const entry = salaryInForce(entries ?? [], month)
+  if (!entry) return null
 
-  if (!latest) return null
-
+  const [year, number] = entry.effectiveMonth.split('-').map(Number)
+  const from = new Date(Date.UTC(year, number - 1, 1)).toLocaleString('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' })
   return {
-    basic: latest.basic,
-    allowances: latest.allowances || 0,
-    // Records made by hand have no breakdown: their deductions are
-    // regular ones (tax etc.). Generated ones keep loss of pay apart.
-    otherDeductions: latest.breakdown?.workingDays ? latest.breakdown.otherDeductions || 0 : latest.deductions || 0,
-    source: `Same as ${latest.month}`,
+    basic: entry.basic,
+    allowances: entry.allowances || 0,
+    otherDeductions: entry.deductions || 0,
+    source: `${entry.reason}, from ${from}`,
   }
 }
 
@@ -60,7 +55,7 @@ async function loadMonthData(bounds, employeeIds) {
 
   const [settings, leaves, attendance, offboardings] = await Promise.all([
     getSettings(),
-    Leave.find({ ...inList, type: 'Unpaid', status: 'Approved', from: { $lte: end }, to: { $gte: start } }).lean(),
+    Leave.find({ ...inList, $or: [{ type: 'Unpaid' }, { 'unpaidDates.0': { $exists: true } }], status: 'Approved', from: { $lte: end }, to: { $gte: start } }).lean(),
     Attendance.find({ ...inList, status: 'Absent', date: { $gte: start, $lte: end } }).lean(),
     Offboarding.find(inList).sort({ createdAt: -1 }).lean(),
   ])
@@ -99,30 +94,27 @@ function calculateFor(employee, salary, bounds, data, { lastWorkingDay } = {}) {
     employedDays: employed.length,
     unpaidDays: unpaidLeaveDays(leaves, employed),
     absentDays: absentDays(data.attendance[employee.employeeId] || [], employed, leaves),
+    rules: data.settings.deductionRules || [],
   })
 }
 
 /*
- * POST /api/payroll/generate { month, preview: true, salaries }
+ * POST /api/payroll/generate { month, preview: true }
  * One row per employee: either the calculation, or why they are
  * skipped. Nothing is saved.
  */
-export async function previewPayroll(month, { salaries = {} } = {}) {
+export async function previewPayroll(month) {
   const bounds = monthBounds(month)
   if (!bounds) throw new AppError(400, 'Choose a month, e.g. "November 2026"')
 
-  const [employees, existing, previous, data] = await Promise.all([
+  const [employees, existing, salaries, data] = await Promise.all([
     Employee.find().sort({ employeeId: 1 }).lean(),
     Payroll.find({ month: bounds.label }).lean(),
-    Payroll.find({ month: { $ne: bounds.label } }).sort({ createdAt: -1 }).lean(),
+    salariesByEmployee(),
     loadMonthData(bounds),
   ])
 
   const already = new Map(existing.map((record) => [record.employeeId, record]))
-  const latest = new Map()
-  for (const record of previous) {
-    if (!latest.has(record.employeeId)) latest.set(record.employeeId, record)
-  }
 
   const rows = employees.map((employee) => {
     const base = {
@@ -146,9 +138,14 @@ export async function previewPayroll(month, { salaries = {} } = {}) {
       return { ...base, state: 'skipped', reason: 'Inactive' }
     }
 
-    const salary = salaryFor(employee.employeeId, latest.get(employee.employeeId), salaries[employee.employeeId])
+    const salary = salaryFor(salaries.get(employee.employeeId), bounds.label)
     if (!salary) {
-      return { ...base, state: 'needs-salary', reason: 'No earlier payroll to copy the salary from' }
+      return {
+        ...base,
+        state: 'needs-salary',
+        reason: `No salary set for ${bounds.label}`,
+        joiningDate: employee.joiningDate,
+      }
     }
 
     const pay = calculateFor(employee, salary, bounds, data)
@@ -179,9 +176,9 @@ export async function previewPayroll(month, { salaries = {} } = {}) {
   }
 }
 
-/* POST /api/payroll/generate { month, salaries } → creates Draft records */
-export async function generatePayroll(month, options = {}) {
-  const preview = await previewPayroll(month, options)
+/* POST /api/payroll/generate { month } → creates Draft records */
+export async function generatePayroll(month) {
+  const preview = await previewPayroll(month)
   const ready = preview.rows.filter((row) => row.state === 'ready')
 
   if (ready.length === 0) {
@@ -237,10 +234,44 @@ export async function generatePayroll(month, options = {}) {
 }
 
 /*
- * POST /api/payroll/:id/recalculate
- * Re-reads leave and attendance (e.g. unpaid leave approved after
- * the record was generated). Processed records are final.
+ * Work a not-yet-paid record out again from today's data: the salary
+ * in force for its month, plus leave and attendance (e.g. unpaid leave
+ * approved after it was generated). Returns the updated record, or
+ * null when it was processed in the meantime (paid records are final).
  */
+async function recalculateRecord(before, { backToDraft = false } = {}) {
+  const employee = await Employee.findOne({ employeeId: before.employeeId }).lean()
+  if (!employee) throw new AppError(409, `Employee ${before.employeeId} no longer exists`)
+
+  const bounds = monthBounds(before.month)
+  if (!bounds) throw new AppError(409, `“${before.month}” isn’t a month this page can calculate`)
+
+  const salary = salaryFor(await salariesOf(employee.employeeId), bounds.label)
+  if (!salary) {
+    throw new AppError(409, `${employee.name} has no salary for ${bounds.label}. Set one on their profile first.`)
+  }
+
+  // calculateFor already stops at a leaver's last working day.
+  const data = await loadMonthData(bounds, [employee.employeeId])
+  const pay = calculateFor(employee, salary, bounds, data)
+
+  const changes = {
+    basic: salary.basic,
+    allowances: salary.allowances,
+    deductions: pay.deductions,
+    net: pay.net,
+    breakdown: pay.breakdown,
+    ...(backToDraft && before.status === 'Pending' && { status: 'Draft' }),
+  }
+
+  return Payroll.findOneAndUpdate(
+    { _id: before._id, status: { $ne: 'Processed' } },
+    changes,
+    { returnDocument: 'after', runValidators: true },
+  ).lean()
+}
+
+/* POST /api/payroll/:id/recalculate */
 export async function recalculatePayroll(id) {
   const before = await Payroll.findById(id).lean()
   if (!before) throw new AppError(404, 'Payroll record not found')
@@ -248,24 +279,53 @@ export async function recalculatePayroll(id) {
     throw new AppError(409, 'This payroll is already processed, so it can’t change')
   }
 
-  const employee = await Employee.findOne({ employeeId: before.employeeId }).lean()
-  if (!employee) throw new AppError(409, `Employee ${before.employeeId} no longer exists`)
-
-  const bounds = monthBounds(before.month)
-  if (!bounds) throw new AppError(409, `“${before.month}” isn’t a month this page can calculate`)
-
-  const data = await loadMonthData(bounds, [employee.employeeId])
-  const otherDeductions = before.breakdown?.workingDays ? before.breakdown.otherDeductions || 0 : before.deductions || 0
-  const pay = calculateFor(employee, { basic: before.basic, allowances: before.allowances, otherDeductions }, bounds, data)
-
-  const after = await Payroll.findByIdAndUpdate(
-    id,
-    { deductions: pay.deductions, net: pay.net, breakdown: pay.breakdown },
-    { returnDocument: 'after', runValidators: true },
-  ).lean()
+  const after = await recalculateRecord(before)
+  if (!after) throw new AppError(409, 'This payroll is already processed, so it can’t change')
 
   publishChange('payroll', 'updated', before, after, { notify: false })
   return after
+}
+
+/*
+ * After a salary change from `fromMonth` ('YYYY-MM'): every Draft or
+ * Pending payslip of that person from then on is worked out again.
+ * Pending ones go back to Draft so whoever approves sees the new amount.
+ * Returns the updated records.
+ */
+export async function recalculateAfterSalaryChange(employeeId, fromMonth) {
+  const unpaid = await Payroll.find({ employeeId, status: { $in: ['Draft', 'Pending'] } }).lean()
+  const affected = unpaid.filter((record) => monthKey(record.month) >= fromMonth)
+
+  const updated = []
+  for (const before of affected) {
+    const after = await recalculateRecord(before, { backToDraft: true })
+    if (after) updated.push({ before, after })
+  }
+  return updated
+}
+
+/*
+ * After the company deductions change (Settings): every Draft or Pending
+ * payslip is worked out again; Pending ones go back to Draft.
+ * People with no salary for that month are skipped (counted in `skipped`).
+ */
+export async function recalculateUnpaidPayslips() {
+  const unpaid = await Payroll.find({ status: { $in: ['Draft', 'Pending'] } }).lean()
+  let updated = 0
+  let skipped = 0
+  for (const before of unpaid) {
+    try {
+      const after = await recalculateRecord(before, { backToDraft: true })
+      if (after) {
+        updated += 1
+        publishChange('payroll', 'updated', before, after, { notify: false })
+      }
+    } catch (error) {
+      if (!(error instanceof AppError)) throw error
+      skipped += 1
+    }
+  }
+  return { updated, skipped }
 }
 
 /*
@@ -280,10 +340,9 @@ export async function createFinalSettlement(employee, lastWorkingDay) {
   const existing = await Payroll.findOne({ employeeId: employee.employeeId, month }).lean()
   if (existing?.status === 'Processed') return existing
 
-  const latest = existing ?? (await Payroll.findOne({ employeeId: employee.employeeId }).sort({ createdAt: -1 }).lean())
-  const salary = salaryFor(employee.employeeId, latest, null)
+  const salary = salaryFor(await salariesOf(employee.employeeId), month)
   if (!salary) {
-    throw new AppError(409, `${employee.name} has no payroll record to base the settlement on. Add one on the Payroll page first.`)
+    throw new AppError(409, `${employee.name} has no salary for ${month} to base the settlement on. Set one on their profile first.`)
   }
 
   const data = await loadMonthData(bounds, [employee.employeeId])

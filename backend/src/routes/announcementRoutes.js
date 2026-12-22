@@ -1,4 +1,5 @@
 import express from 'express'
+import { allow } from '../middleware/auth.js'
 
 import {
   createAnnouncement,
@@ -9,9 +10,9 @@ import {
 
 const router = express.Router()
 
-router.get('/', getAnnouncements)
-router.post('/', createAnnouncement)
-router.put('/:id', updateAnnouncement)
-router.delete('/:id', deleteAnnouncement)
+router.get('/', allow('announcements.read'), getAnnouncements)
+router.post('/', allow('announcements.write'), createAnnouncement)
+router.put('/:id', allow('announcements.write'), updateAnnouncement)
+router.delete('/:id', allow('announcements.write'), deleteAnnouncement)
 
 export default router

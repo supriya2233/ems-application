@@ -8,6 +8,7 @@ import {
 } from '../../services/notificationService'
 import { useToast } from '../common/feedbackContext'
 import { LiveEventsContext } from './liveEventsContext'
+import { useAuth } from '../auth/authContext'
 
 const LATEST_COUNT = 8
 const LOCK_NAME = 'ems-live-stream'
@@ -33,6 +34,9 @@ const CHANNEL_NAME = 'ems-live'
  */
 function LiveEventsProvider({ children }) {
   const toast = useToast()
+  // The HR inbox is for admins and managers; employees get live page
+  // refreshes only (the server sends each person what they may see).
+  const hasInbox = useAuth().can('notifications.read')
 
   const [notifications, setNotifications] = useState([])
   const [unreadCount, setUnreadCount] = useState(0)
@@ -48,6 +52,7 @@ function LiveEventsProvider({ children }) {
   }, [])
 
   const loadLatest = useCallback(async () => {
+    if (!hasInbox) return
     try {
       const result = await getNotifications({ limit: LATEST_COUNT })
       setNotifications(result.data)
@@ -55,7 +60,7 @@ function LiveEventsProvider({ children }) {
     } catch {
       // The bell keeps what it has; pages show their own errors.
     }
-  }, [])
+  }, [hasInbox])
 
   useEffect(() => {
     loadLatest()
@@ -86,12 +91,9 @@ function LiveEventsProvider({ children }) {
         }
       },
 
-      'notifications-read': (data) => {
-        setUnreadCount(data.unreadCount)
-        if (data.unreadCount === 0) {
-          setNotifications((current) => current.map((item) => ({ ...item, read: true })))
-        }
-      },
+      // Someone marked notifications read. The count differs per role
+      // (a manager doesn't see payroll ones), so each tab reloads its own.
+      'notifications-read': () => loadLatest(),
 
       status: (value) => {
         if (isLeader) leaderStatus = value
@@ -130,7 +132,8 @@ function LiveEventsProvider({ children }) {
     // `handoff`: this tab took over from a leader that closed, so
     // messages sent in between were missed; reload once connected.
     const openStream = ({ handoff = false } = {}) => {
-      source = new EventSource(`${API_BASE}/stream`)
+      // withCredentials: send the session cookie (the API may be on another port).
+      source = new EventSource(`${API_BASE}/stream`, { withCredentials: true })
       let hasConnected = false
       let needsResync = handoff
 

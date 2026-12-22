@@ -20,6 +20,7 @@ import {
 } from '../services/attendanceService'
 import { getEmployees } from '../services/employeeService'
 import { localDayKey } from '../utils/activity'
+import { useAuth } from '../components/auth/authContext'
 
 // 'On Leave' is filled in automatically from approved leave.
 const STATUSES = ['Present', 'Late', 'Absent', 'WFH', 'On Leave']
@@ -60,6 +61,7 @@ function displayDay(key) {
 }
 
 function Attendance() {
+  const canDelete = useAuth().can('attendance.delete')
   const confirm = useConfirm()
   const toast = useToast()
 
@@ -82,7 +84,8 @@ function Attendance() {
   useEffect(() => {
     let ignore = false
 
-    Promise.all([getAttendance(), getEmployees()])
+    // Only the day on screen: attendance grows by a row per person per day.
+    Promise.all([getAttendance({ date: day }), getEmployees()])
       .then(([attendanceData, employeeData]) => {
         if (ignore) return
         setAttendance(attendanceData)
@@ -99,7 +102,7 @@ function Attendance() {
     return () => {
       ignore = true
     }
-  }, [refreshKey])
+  }, [refreshKey, day])
 
   /* ---------------- The selected day ---------------- */
 
@@ -231,9 +234,11 @@ function Attendance() {
           >
             {STATUSES.map((status) => <option key={status} value={status}>{status}</option>)}
           </select>
-          <Button size="small" variant="ghost" onClick={() => handleDelete(record)} aria-label={`Delete ${record.employeeName}’s record`}>
-            Delete
-          </Button>
+          {canDelete && (
+            <Button size="small" variant="ghost" onClick={() => handleDelete(record)} aria-label={`Delete ${record.employeeName}’s record`}>
+              Delete
+            </Button>
+          )}
         </div>
       ),
     },

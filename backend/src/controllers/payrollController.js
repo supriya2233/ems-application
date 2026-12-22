@@ -1,8 +1,9 @@
 import Payroll from '../models/Payroll.js'
 import { findPage } from '../services/pagination.js'
 import { AppError } from '../middleware/errorHandler.js'
-import { getLink, linkEmployee } from '../services/employeeLink.js'
 import { publishChange } from '../services/activity.js'
+import { WRITABLE, pickFields } from '../services/fields.js'
+import { ownEmployeeId } from '../services/permissions.js'
 import { generatePayroll, getPayrollMonths, previewPayroll, recalculatePayroll } from '../services/payrollService.js'
 
 export const getPayroll = async (req, res) => {
@@ -29,6 +30,13 @@ export const getPayroll = async (req, res) => {
 
   if (status) {
     filter.status = status
+  }
+
+  // An employee sees only their own finished payslips (no drafts).
+  const own = ownEmployeeId(req.user, 'payroll.read')
+  if (own) {
+    filter.employeeId = own
+    filter.status = 'Processed'
   }
 
   res.json({
@@ -92,33 +100,10 @@ export const getPayrollSummary = async (
 }
 
 
-export const createPayroll = async (req, res) => {
-  const { employeeId, month, basic, allowances, deductions, status } = req.body
-
-  const body = { employeeId, month, basic, allowances, deductions, status }
-  await linkEmployee(body, getLink(Payroll))
-
-  body.net = calculateNet(body)
-
-  const payroll = await Payroll.create(body)
-  publishChange('payroll', 'created', null, payroll)
-
-  res.status(201).json({
-    success: true,
-    message: 'Payroll record created successfully',
-    data: payroll,
-  })
-}
-
-// net = basic + allowances - deductions (never trusted from the browser)
-export const calculateNet = ({ basic, allowances, deductions }) =>
-  Number(basic || 0) + Number(allowances || 0) - Number(deductions || 0)
-
 export const updatePayroll = async (req, res) => {
-  const body = { ...req.body }
-  delete body.net
-  delete body.breakdown // worked out by the server (Generate / Recalculate)
-  await linkEmployee(body, getLink(Payroll), { isUpdate: true })
+  // Only the status changes by hand. Amounts, net and breakdown come
+  // from the salary history (Generate / Recalculate).
+  const body = pickFields(req.body, WRITABLE.payroll)
 
   const before = await Payroll.findById(req.params.id).lean()
 
@@ -140,9 +125,6 @@ export const updatePayroll = async (req, res) => {
   if (!payroll) {
     throw new AppError(409, 'This payroll is already processed, so it can’t change')
   }
-
-  payroll.net = calculateNet(payroll)
-  await payroll.save()
 
   publishChange('payroll', 'updated', before, payroll)
 
@@ -187,19 +169,20 @@ export const getPayrollMonthsHandler = async (req, res) => {
 }
 
 /*
- * POST /api/payroll/generate { month, preview, salaries }
+ * POST /api/payroll/generate { month, preview }
  *   preview: true → the calculation for everyone, nothing saved
  *   otherwise     → Draft records for everyone who is ready
+ * Pay comes from each person's salary history.
  */
 export const generatePayrollHandler = async (req, res) => {
-  const { month, preview = false, salaries = {} } = req.body || {}
+  const { month, preview = false } = req.body || {}
 
   if (preview) {
-    res.json({ success: true, data: await previewPayroll(month, { salaries }) })
+    res.json({ success: true, data: await previewPayroll(month) })
     return
   }
 
-  const result = await generatePayroll(month, { salaries })
+  const result = await generatePayroll(month)
   res.status(201).json({
     success: true,
     message: `Generated ${result.created.length} payroll record(s) for ${result.month}`,

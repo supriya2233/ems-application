@@ -16,6 +16,7 @@ import {
 import { useConfirm, useToast } from '../components/common/feedbackContext'
 import { useLiveRefresh } from '../components/live/liveEventsContext'
 import { expiryInfo, safeFileUrl } from '../utils/documents'
+import { useAuth } from '../components/auth/authContext'
 
 const initialForm = {
   documentId: '',
@@ -49,6 +50,7 @@ const statusOptions = [
 ]
 
 function Documents() {
+  const canEdit = useAuth().can('documents.write')
   const confirm = useConfirm()
   const toast = useToast()
 
@@ -307,9 +309,11 @@ function Documents() {
         title="Documents"
         subtitle="Manage and track employee documents."
         actions={
-          <Button onClick={openAddModal}>
-            + Add Document
-          </Button>
+          canEdit && (
+            <Button onClick={openAddModal}>
+              + Add Document
+            </Button>
+          )
         }
       />
 
@@ -496,7 +500,7 @@ function Documents() {
                 label: 'Actions',
                 render: (document) => (
                   <div className="table-actions">
-                    {document.status === 'Pending Verification' && (
+                    {canEdit && document.status === 'Pending Verification' && (
                       <Button size="small" loading={verifyingId === document._id} onClick={() => handleVerify(document)}>
                         Verify
                       </Button>
@@ -504,12 +508,16 @@ function Documents() {
                     <Button variant="secondary" size="small" onClick={() => setViewDocument(document)} aria-label={`View ${document.documentName}`}>
                       View
                     </Button>
-                    <Button variant="secondary" size="small" onClick={() => openEditModal(document)} aria-label={`Edit ${document.documentName}`}>
-                      Edit
-                    </Button>
-                    <Button variant="danger" size="small" onClick={() => handleDelete(document)} aria-label={`Delete ${document.documentName}`}>
-                      Delete
-                    </Button>
+                    {canEdit && (
+                      <>
+                        <Button variant="secondary" size="small" onClick={() => openEditModal(document)} aria-label={`Edit ${document.documentName}`}>
+                          Edit
+                        </Button>
+                        <Button variant="danger" size="small" onClick={() => handleDelete(document)} aria-label={`Delete ${document.documentName}`}>
+                          Delete
+                        </Button>
+                      </>
+                    )}
                   </div>
                 ),
               },

@@ -17,6 +17,7 @@ export const MODULE_LABELS = {
   assets: 'Assets',
   settings: 'Settings',
   announcements: 'Announcements',
+  users: 'Users & access',
 }
 
 export const moduleLabel = (module) =>

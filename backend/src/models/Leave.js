@@ -66,6 +66,21 @@ const leaveSchema = new mongoose.Schema(
       default: 'Pending',
     },
 
+    // Working days beyond the balance that were approved as unpaid
+    // (Settings → "over the balance" = unpaid). YYYY-MM-DD, set on approval.
+    unpaidDates: {
+      type: [String],
+      default: [],
+    },
+
+    // Two-step approval (Settings → Leave approval): the manager's
+    // "yes", before an admin's final one. Cleared when the dates change.
+    managerApproval: {
+      by: { type: String, trim: true },
+      byEmployeeId: { type: String, trim: true },
+      at: { type: Date },
+    },
+
     // Why it was rejected / cancelled (from the Approvals inbox).
     decisionNote: {
       type: String,
@@ -84,6 +99,9 @@ leaveSchema.index({
   from: 1,
   to: 1,
 })
+
+// Leave in a date range for everyone (Leave page by year, Calendar by month).
+leaveSchema.index({ from: 1, to: 1 })
 
 const Leave =
   mongoose.model(

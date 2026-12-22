@@ -1,4 +1,5 @@
 import express from 'express'
+import { allow } from '../middleware/auth.js'
 
 import {
   getAttendance,
@@ -10,10 +11,10 @@ import {
 
 const router = express.Router()
 
-router.get('/', getAttendance)
-router.get('/:id', getAttendanceById)
-router.post('/', createAttendance)
-router.put('/:id', updateAttendance)
-router.delete('/:id', deleteAttendance)
+router.get('/', allow('attendance.read'), getAttendance)
+router.get('/:id', allow('attendance.read'), getAttendanceById)
+router.post('/', allow('attendance.write'), createAttendance)
+router.put('/:id', allow('attendance.write'), updateAttendance)
+router.delete('/:id', allow('attendance.delete'), deleteAttendance)
 
 export default router

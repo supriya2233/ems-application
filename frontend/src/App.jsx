@@ -4,12 +4,17 @@ import {
   Navigate,
   Route,
   Routes,
+  useLocation,
 } from 'react-router-dom'
 
 import Layout from './components/layout/Layout'
 import RouteTitle from './components/layout/RouteTitle'
 import FeedbackProvider from './components/common/FeedbackProvider'
 import LiveEventsProvider from './components/live/LiveEventsProvider'
+import AuthProvider from './components/auth/AuthProvider'
+import { homePathFor, useAuth } from './components/auth/authContext'
+import { PageSkeleton } from './components/common/Skeleton'
+import { permissionForPath } from './config/navigation'
 
 /*
  * Pages are loaded on demand ("code splitting"): each one becomes
@@ -41,6 +46,9 @@ const Activity = lazy(() => import('./pages/Activity'))
 const Reports = lazy(() => import('./pages/Reports'))
 const Settings = lazy(() => import('./pages/Settings'))
 const Help = lazy(() => import('./pages/Help'))
+const Login = lazy(() => import('./pages/Login'))
+const MySpace = lazy(() => import('./pages/MySpace'))
+const Users = lazy(() => import('./pages/Users'))
 
 // path → page. Paths must match config/navigation.js.
 const routes = [
@@ -66,26 +74,65 @@ const routes = [
   ['/activity', Activity],
   ['/reports', Reports],
   ['/settings', Settings],
+  ['/users', Users],
   ['/help', Help],
+  ['/me', MySpace],
 ]
+
+const fullPageLoading = <p className="ui-loading page-loading" role="status">Loading…</p>
+
+/*
+ * The workspace needs a signed-in person. Signed out: the sign-in
+ * page (or first-run setup) shows in place of the page, so after
+ * signing in they are where they wanted to be. A page their role
+ * can't open sends them to their own start page; the server refuses
+ * those requests anyway (backend/src/services/permissions.js).
+ */
+function RequireAuth() {
+  const { status, session, can } = useAuth()
+  const { pathname } = useLocation()
+
+  if (status === 'loading') return <PageSkeleton />
+  if (status === 'signed-out') {
+    return (
+      <Suspense fallback={fullPageLoading}>
+        <Login />
+      </Suspense>
+    )
+  }
+
+  const permission = permissionForPath(pathname)
+  if (permission && !can(permission)) {
+    const home = homePathFor(session)
+    return <Navigate to={home === pathname ? '/help' : home} replace />
+  }
+
+  // One live stream per signed-in person; a different person gets a
+  // fresh one (key), so nobody sees the previous person's updates.
+  return (
+    <LiveEventsProvider key={session.user.id}>
+      <Layout />
+    </LiveEventsProvider>
+  )
+}
 
 function App() {
   return (
     <FeedbackProvider>
-      <LiveEventsProvider>
+      <AuthProvider>
         <BrowserRouter>
           <RouteTitle />
           <Routes>
             <Route
               path="/"
               element={
-                <Suspense fallback={<p className="ui-loading page-loading" role="status">Loading…</p>}>
+                <Suspense fallback={fullPageLoading}>
                   <Landing />
                 </Suspense>
               }
             />
 
-            <Route element={<Layout />}>
+            <Route element={<RequireAuth />}>
               {routes.map(([path, Page]) => (
                 <Route key={path} path={path} element={<Page />} />
               ))}
@@ -94,7 +141,7 @@ function App() {
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </BrowserRouter>
-      </LiveEventsProvider>
+      </AuthProvider>
     </FeedbackProvider>
   )
 }

@@ -1,4 +1,5 @@
 import express from 'express'
+import { allow } from '../middleware/auth.js'
 
 import {
   getDashboard,
@@ -6,6 +7,6 @@ import {
 
 const router = express.Router()
 
-router.get('/', getDashboard)
+router.get('/', allow('dashboard.read'), getDashboard)
 
 export default router

@@ -1,0 +1,13 @@
+name,email,role,department,joiningDate,phone,employmentType,manager
+Akash Reddy,akash.reddy@acme-demo.in,Design Team Lead,Design,2018-12-14,97213 49113,Full-time,Kavya Iyer
+Anil Banerjee,,Visual Designer,Design,2021-06-23,91382 86514,Full-time,Akash Reddy
+Anil Kumar,anil.kumar@,Accountant,Finance,2023-04-10,,Full-time,Meera Pillai
+Bhavna Rao,bhavna.rao@acme-demo.in,Backend Engineer,Enginering,2022-08-01,,Full-time,Arjun Mehta
+Chetan Shetty,chetan.shetty@acme-demo.in,Product Designer,Design,2030-01-15,,Full-time,Kavya Iyer
+Deepa Menon,deepa.menon@acme-demo.in,HR Generalist,Human Resources,31/02/2024,,Full-time,Neha Kapoor
+Dhruv Jain,akash.reddy@acme-demo.in,QA Engineer,Engineering,2024-02-12,,Full-time,Arjun Mehta
+Esha Ghosh,esha.ghosh@acme-demo.in,Sales Development Rep,Sales,2025-06-02,,Freelance,Rohan Das
+Farhan Qureshi,farhan.qureshi@acme-demo.in,IT Support Engineer,Operations,2021-11-22,call reception,Contract,Vikram Singh
+Neha K,neha.kapoor@acme-demo.in,HR Manager,Human Resources,2022-01-03,,Full-time,
+Ritu Yadav,ritu.yadav@acme-demo.in,Data Engineer,Engineering,2026-01-09,92251 39928,Part-time,Someone Who Left
+,gaurav.sinha@acme-demo.in,,Sales,2024-05-06,,Full-time,Rohan Das

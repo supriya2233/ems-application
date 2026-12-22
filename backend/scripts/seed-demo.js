@@ -71,13 +71,27 @@ const monthLabel = (monthsAgo) => {
   const date = new Date(Date.UTC(now.getFullYear(), now.getMonth() - monthsAgo, 1))
   return `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`
 }
+/* "YYYY-MM" of n months ago (negative = ahead), for salary entries */
+const monthKeyAgo = (monthsAgo) => new Date(Date.UTC(now.getFullYear(), now.getMonth() - monthsAgo, 1)).toISOString().slice(0, 7)
+const roundTo = (value, step) => Math.round(value / step) * step
+
+// The session cookie from signing in, sent with every later request.
+let sessionCookie = ''
 
 async function api(method, path, body) {
+  const headers = { 'X-Client-Id': 'seed-demo' } // required on changes (CSRF guard)
+  if (body) headers['Content-Type'] = 'application/json'
+  if (sessionCookie) headers.Cookie = sessionCookie
+
   const response = await fetch(`${API}${path}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers,
     body: body ? JSON.stringify(body) : undefined,
   })
+  const setCookie = response.headers.getSetCookie?.() || []
+  const session = setCookie.find((cookie) => cookie.startsWith('ems_session='))
+  if (session) sessionCookie = session.split(';')[0]
+
   const result = await response.json().catch(() => ({}))
   if (!response.ok || result.success === false) {
     throw new Error(`${method} ${path} failed (${response.status}): ${result.message || 'no message'}`)
@@ -116,6 +130,17 @@ const PEOPLE = [
   ['Vikram Singh', 'Operations Lead', 'Operations', 'Full-time', 1200, 72000, 10000, 5600],
 ]
 
+/*
+ * Demo logins, one per role. The demo database only: never use
+ * these passwords for real data.
+ */
+const DEMO_PASSWORD = 'ems-demo-2026'
+const DEMO_LOGINS = [
+  { name: 'Neha Kapoor', role: 'admin' }, // HR Manager: runs EMS
+  { name: 'Arjun Mehta', role: 'manager' }, // Engineering Manager
+  { name: 'Priya Sharma', role: 'employee' }, // Senior Frontend Engineer
+]
+
 const emailOf = (name) => `${name.toLowerCase().replace(/\s+/g, '.')}@acme-demo.in`
 const initialsOf = (name) => name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
 
@@ -148,6 +173,10 @@ async function startDemoServer() {
 /* ---------------- Seeding ---------------- */
 
 async function seed() {
+  step('First admin (the same first-run setup a new install shows)')
+  const [adminLogin] = DEMO_LOGINS
+  const setup = await api('POST', '/auth/setup', { name: adminLogin.name, email: emailOf(adminLogin.name), password: DEMO_PASSWORD })
+
   step('Departments')
   for (const department of DEPARTMENTS) await api('POST', '/departments', department)
 
@@ -170,22 +199,46 @@ async function seed() {
   }
   const id = (name) => employees[name].employeeId
 
-  step('Payroll from two months ago (processed, the salary baseline)')
-  for (const [name, , , , , basic, allowances, deductions] of PEOPLE) {
-    await api('POST', '/payroll', {
-      employeeId: id(name),
-      month: monthLabel(2),
-      basic,
-      allowances,
-      deductions,
-      status: 'Processed',
-    })
+  step('Logins: admin, manager and employee')
+  await api('PUT', `/users/${setup.user.id}`, { employeeId: id(adminLogin.name) })
+  for (const { name, role } of DEMO_LOGINS.slice(1)) {
+    await api('POST', '/users', { name, email: emailOf(name), role, employeeId: id(name), password: DEMO_PASSWORD })
+  }
+
+  step('Salary histories: starting pay, then increments and promotions')
+  // Long-serving people started lower and got a raise about a year ago.
+  const raised = { 'Arjun Mehta': 'Promotion', 'Priya Sharma': 'Promotion', 'Kavya Iyer': 'Increment', 'Neha Kapoor': 'Increment', 'Rohan Das': 'Increment', 'Vikram Singh': 'Increment', 'Meera Pillai': 'Increment' }
+  for (const [name, , , , joinedDaysAgo, basic, allowances, deductions] of PEOPLE) {
+    const joiningMonth = day(-joinedDaysAgo).slice(0, 7)
+    const reason = raised[name]
+    const start = reason
+      ? { basic: roundTo(basic * 0.86, 1000), allowances: roundTo(allowances * 0.9, 500), deductions: roundTo(deductions * 0.86, 100) }
+      : { basic, allowances, deductions }
+    await api('POST', '/salaries', { employeeId: id(name), effectiveMonth: joiningMonth, reason: 'Joining', ...start })
+    if (reason) {
+      await api('POST', '/salaries', {
+        employeeId: id(name),
+        effectiveMonth: monthKeyAgo(11),
+        reason,
+        note: reason === 'Promotion' ? 'Annual review: promoted' : 'Annual review',
+        basic,
+        allowances,
+        deductions,
+      })
+    }
+  }
+
+  step('Payroll from two months ago, generated from the salaries (processed)')
+  const older = await api('POST', '/payroll/generate', { month: monthLabel(2) })
+  for (const record of older.created) {
+    await api('PUT', `/payroll/${record._id}`, { status: 'Processed' })
   }
 
   step('Leave: past, today, unpaid and pending')
   const leave = async (name, type, from, to, reason, decision) => {
     const created = await api('POST', '/leaves', { employeeId: id(name), type, from: day(from), to: day(to), reason })
-    if (decision) await api('PUT', `/leaves/${created._id}`, { status: decision })
+    const action = { Approved: 'approve', Rejected: 'reject' }[decision]
+    if (action) await api('POST', `/leaves/${created._id}/${action}`, {})
     return created
   }
   const friday = workdayBefore(1)
@@ -234,6 +287,17 @@ async function seed() {
   for (const record of generated.created) {
     await api('PUT', `/payroll/${record._id}`, { status: 'Processed' })
   }
+
+  step('An agreed raise that starts next month')
+  await api('POST', '/salaries', {
+    employeeId: id('Rahul Verma'),
+    effectiveMonth: monthKeyAgo(-1),
+    reason: 'Increment',
+    note: 'Took over the payroll service',
+    basic: 88000,
+    allowances: 12000,
+    deductions: 7100,
+  })
 
   step('Assets')
   const asset = (assetName, category, extra = {}) =>
@@ -417,12 +481,14 @@ async function main() {
   }
 
   const counts = {}
-  for (const name of ['employees', 'leaves', 'attendances', 'payrolls', 'tasks', 'activitylogs', 'notifications']) {
+  for (const name of ['employees', 'leaves', 'attendances', 'payrolls', 'salaries', 'tasks', 'activitylogs', 'notifications']) {
     counts[name] = await mongoose.connection.db.collection(name).countDocuments()
   }
   await mongoose.disconnect()
 
   console.log('\nDone:', Object.entries(counts).map(([name, count]) => `${count} ${name}`).join(', '))
+  console.log('\nSign in with any of these (password %s):', DEMO_PASSWORD)
+  for (const { name, role } of DEMO_LOGINS) console.log(`  ${role.padEnd(9)} ${emailOf(name)}  (${name})`)
   console.log('\nStart the demo:')
   console.log('  backend:  cd backend  && npm run demo       (http://localhost:%d)', DEMO_PORT)
   console.log('  frontend: cd frontend && npm run dev:demo')

@@ -68,6 +68,9 @@ const attendanceSchema = new mongoose.Schema(
   },
 )
 
+// One day for everyone (the Attendance page, analytics).
+attendanceSchema.index({ date: 1 })
+
 attendanceSchema.index(
   {
     employeeId: 1,

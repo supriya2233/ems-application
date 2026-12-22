@@ -14,6 +14,7 @@ import {
 } from '../services/performanceService'
 import { useConfirm, useToast } from '../components/common/feedbackContext'
 import { todayKey } from '../utils/leave'
+import { useAuth } from '../components/auth/authContext'
 
 const initialForm = {
   reviewId: '',
@@ -38,6 +39,7 @@ const statusOptions = [
 ]
 
 function Performance() {
+  const canDelete = useAuth().can('performance.delete')
   const confirm = useConfirm()
   const toast = useToast()
 
@@ -441,9 +443,11 @@ function Performance() {
                     <Button variant="secondary" size="small" onClick={() => openEditModal(record)} aria-label={`Edit review for ${record.employeeName}`}>
                       Edit
                     </Button>
-                    <Button variant="danger" size="small" onClick={() => handleDelete(record)} aria-label={`Delete review for ${record.employeeName}`}>
-                      Delete
-                    </Button>
+                    {canDelete && (
+                      <Button variant="danger" size="small" onClick={() => handleDelete(record)} aria-label={`Delete review for ${record.employeeName}`}>
+                        Delete
+                      </Button>
+                    )}
                   </div>
                 ),
               },

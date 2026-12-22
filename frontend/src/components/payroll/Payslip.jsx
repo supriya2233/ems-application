@@ -53,9 +53,17 @@ function Payslip({ record, employee }) {
           <tr>
             <td>Allowances</td>
             <td className="payslip-amount">{formatMoney(record.allowances)}</td>
-            <td>Other deductions</td>
+            <td>Regular deductions</td>
             <td className="payslip-amount">{formatMoney(other)}</td>
           </tr>
+          {(b.statutory || []).map((line) => (
+            <tr key={line.name}>
+              <td />
+              <td />
+              <td>{line.name}</td>
+              <td className="payslip-amount">{formatMoney(line.amount)}</td>
+            </tr>
+          ))}
         </tbody>
         <tfoot>
           <tr>

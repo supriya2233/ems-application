@@ -146,15 +146,15 @@ export const getPayrollMonths = async () => (await apiRequest('/payroll/months')
 /*
  * The whole month's calculation, nothing saved:
  * { month, workingDays, rows: [{ employeeId, state, net, breakdown, … }], totals }
- * salaries: { EMP002: { basic, allowances } } for people with no earlier payroll
+ * Pay comes from each person's salary history.
  */
-export const previewPayroll = async (month, salaries = {}) =>
-  (await apiRequest('/payroll/generate', { method: 'POST', body: { month, preview: true, salaries } })).data
+export const previewPayroll = async (month) =>
+  (await apiRequest('/payroll/generate', { method: 'POST', body: { month, preview: true } })).data
 
 /* Creates Draft records for everyone who is ready → { created, … } */
-export const generatePayroll = async (month, salaries = {}) =>
-  (await apiRequest('/payroll/generate', { method: 'POST', body: { month, salaries } })).data
+export const generatePayroll = async (month) =>
+  (await apiRequest('/payroll/generate', { method: 'POST', body: { month } })).data
 
-/* Re-reads leave and attendance for one (not yet processed) record. */
+/* Re-reads the salary, leave and attendance for one (not yet processed) record. */
 export const recalculatePayroll = async (id) =>
   (await apiRequest(`/payroll/${id}/recalculate`, { method: 'POST' })).data

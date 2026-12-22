@@ -9,6 +9,7 @@ import PageHeader from '../components/common/PageHeader'
 import LeaveBalances from '../components/leave/LeaveBalances'
 import { useLeaveActions } from '../components/leave/useLeaveActions'
 import { useToast } from '../components/common/feedbackContext'
+import { useAuth } from '../components/auth/authContext'
 import { useLiveRefresh } from '../components/live/liveEventsContext'
 import OnboardingStepApproval from '../components/onboarding/OnboardingStepApproval'
 import DocumentApproval from '../components/documents/DocumentApproval'
@@ -29,6 +30,7 @@ import { timeAgo } from '../utils/timeAgo'
 function Approvals() {
   const { approve, reject } = useLeaveActions()
   const toast = useToast()
+  const isAdmin = useAuth().user?.role === 'admin'
 
   const [items, setItems] = useState([])
   const [loading, setLoading] = useState(true)
@@ -149,8 +151,21 @@ function Approvals() {
               )
             }
 
-            const { leave, balance, warnings } = item
+            const { leave, balance, warnings, overBalance, approval } = item
             const busy = busyId === item.id
+            // Two-step approval: a manager's "approve" sends it on to an admin.
+            const firstStep = Boolean(approval && !approval.final)
+            // Over the balance: the company policy may keep this one from approving
+            // (at the first step an admin still decides, so only "block" stops it).
+            const cannotApprove =
+              overBalance && (overBalance.policy === 'block' || (overBalance.policy === 'admin' && !isAdmin && !firstStep))
+            const stepNote = !approval || approval.mode !== 'two-step'
+              ? ''
+              : approval.managerApproval
+                ? `Step 2 of 2: ${approval.managerApproval.by} approved; waiting for an admin`
+                : approval.stage === 'manager'
+                  ? `Step 1 of 2: waiting for ${approval.waitingFor}${isAdmin ? ' (your approval is final)' : ''}`
+                  : 'No manager to ask: an admin decides'
 
             return (
               <li key={item.id} className="approval-card">
@@ -179,6 +194,8 @@ function Approvals() {
                     </p>
 
                     <p className="approval-reason">“{leave.reason}”</p>
+
+                    {stepNote && <p className="approval-step">{stepNote}</p>}
 
                     {warnings.map((warning) => (
                       <p key={warning} className="ui-alert ui-alert-warning leave-warning">
@@ -220,12 +237,20 @@ function Approvals() {
                     <Button
                       onClick={() => decide(item, approve)}
                       loading={busy}
-                      disabled={busy}
+                      disabled={busy || cannotApprove}
                       aria-label={`Approve ${leave.employee}’s leave`}
                     >
                       Approve
                     </Button>
                   </div>
+                  {firstStep && !cannotApprove && (
+                    <span className="approval-balance-after" role="note">Your approval sends it to an admin</span>
+                  )}
+                  {cannotApprove && (
+                    <span className="approval-balance-after" role="note">
+                      {overBalance.policy === 'block' ? 'Over the balance: not allowed' : 'Needs an admin to approve'}
+                    </span>
+                  )}
                 </div>
               </li>
             )

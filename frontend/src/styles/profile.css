@@ -413,3 +413,172 @@
     min-height: var(--touch-target-min);
   }
 }
+
+/* ---------- Salary section (profile and My space) ---------- */
+
+.salary-current {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+}
+
+.salary-current > div {
+  padding: var(--space-3);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.salary-current dt {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+.salary-current dd {
+  margin: 2px 0 0;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold, 600);
+  font-variant-numeric: tabular-nums;
+}
+
+.salary-current-net {
+  background: var(--color-surface-accent);
+}
+
+.salary-current-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+.salary-timeline {
+  margin: 0;
+  padding: 0 0 0 var(--space-4);
+  border-left: 2px solid var(--color-border);
+  list-style: none;
+}
+
+.salary-entry {
+  position: relative;
+  padding: 0 0 var(--space-4) var(--space-3);
+}
+
+.salary-entry::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: calc(-1 * var(--space-4) - 6px);
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--color-primary);
+  border-radius: 50%;
+  background: var(--color-surface);
+}
+
+.salary-entry.is-corrected {
+  opacity: 0.65;
+}
+
+.salary-entry.is-corrected .salary-entry-amounts {
+  text-decoration: line-through;
+}
+
+.salary-entry-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.salary-entry-amounts {
+  margin-top: 4px;
+  font-size: var(--font-size-body-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.salary-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.salary-change.is-up {
+  color: var(--color-success-text);
+}
+
+.salary-change.is-down {
+  color: var(--color-error-text);
+}
+
+.salary-entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: 2px;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+.salary-form-intro {
+  margin-top: 0;
+  margin-bottom: var(--space-4);
+}
+
+.salary-form-net strong {
+  font-size: var(--font-size-body);
+}
+
+@media (max-width: 767px) {
+  .salary-current {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* My space: contact details and attendance summary */
+.me-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+}
+
+.me-details dt {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-caption);
+}
+
+.me-details dd {
+  margin: 2px 0 0;
+  color: var(--color-text);
+  font-size: var(--font-size-body-sm);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.me-missing {
+  color: var(--color-text-secondary);
+  font-style: italic;
+}
+
+.me-attendance-summary {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-body-sm);
+}
+
+.contact-emergency {
+  margin: 0;
+  padding: var(--space-3);
+  border: var(--border-width-thin) solid var(--color-border-input);
+  border-radius: var(--radius-md);
+}
+
+.contact-emergency legend {
+  padding: 0 var(--space-1);
+  font-size: var(--font-size-body-sm);
+  font-weight: var(--font-weight-semibold);
+}

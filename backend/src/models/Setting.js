@@ -28,6 +28,42 @@ const settingSchema = new mongoose.Schema(
       Unpaid: allowanceField,
     },
 
+    // Leave beyond the balance: admin (only admins approve it),
+    // block, or unpaid (the extra days are unpaid). See leaveRules.js.
+    overBalancePolicy: {
+      type: String,
+      enum: ['admin', 'block', 'unpaid'],
+      default: 'admin',
+    },
+
+    // Who approves leave: any manager, only the person's own managers,
+    // or their manager and then an admin. See approvalChain.js.
+    leaveApprovalMode: {
+      type: String,
+      enum: ['any', 'manager', 'two-step'],
+      default: 'any',
+    },
+
+    // Money: how amounts are written (services/money.js). Never converts.
+    currency: { type: String, default: 'INR' },
+    numberLocale: { type: String, default: 'en-IN' },
+
+    // Company-wide payroll deductions (services/payrollRules.js → companyDeductions)
+    deductionRules: {
+      type: [
+        {
+          name: { type: String, required: true, trim: true, maxlength: 60 },
+          kind: { type: String, enum: ['percent', 'fixed'], required: true },
+          value: { type: Number, required: true, min: 0 },
+          base: { type: String, enum: ['basic', 'gross', null], default: null },
+          cap: { type: Number, default: null },
+          enabled: { type: Boolean, default: true },
+          _id: false,
+        },
+      ],
+      default: [],
+    },
+
     // 0 = Sunday … 6 = Saturday
     workingDays: {
       type: [{ type: Number, min: 0, max: 6 }],

@@ -1,19 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import {
-  ArrowLeft,
-  CalendarDays,
-  ClipboardCheck,
-  FileText,
-  History,
-  Laptop,
-  ListChecks,
-  LogOut,
-  Mail,
-  Phone,
-  Star,
-  Wallet,
-} from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, CalendarDays, ClipboardCheck, FileText, History, Laptop, ListChecks, LogOut, Mail, MapPin, Phone, Siren, Star, Wallet } from 'lucide-react'
 
 import Badge from '../components/common/Badge'
 import Button from '../components/common/Button'
@@ -21,8 +8,12 @@ import LeaveBalances from '../components/leave/LeaveBalances'
 import StartOffboardingModal from '../components/offboarding/StartOffboardingModal'
 import EmptyState from '../components/common/EmptyState'
 import EmployeeTimeline from '../components/activity/EmployeeTimeline'
-import { getEmployeeOverview } from '../services/employeeService'
+import { archiveEmployee, getEmployeeOverview, restoreEmployee } from '../services/employeeService'
 import { useLiveEvents } from '../components/live/liveEventsContext'
+import { useAuth } from '../components/auth/authContext'
+import SalarySection from '../components/salary/SalarySection'
+import { useConfirm, useToast } from '../components/common/feedbackContext'
+import { formatMoney } from '../utils/money'
 import { getAvatarColor, getInitials } from '../utils/avatar'
 
 /*
@@ -38,13 +29,6 @@ const formatDate = (value) =>
         year: 'numeric',
       })
     : '—'
-
-const formatMoney = (value) =>
-  new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    maximumFractionDigits: 0,
-  }).format(Number(value || 0))
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`
 
@@ -101,6 +85,40 @@ function EmployeeProfile() {
   const [error, setError] = useState('')
   const [showOffboard, setShowOffboard] = useState(false)
   const navigate = useNavigate()
+  const { can } = useAuth()
+  const confirm = useConfirm()
+  const toast = useToast()
+  const canManage = can('employees.write')
+  const seesPay = can('payroll.read')
+
+  const reload = () => getEmployeeOverview(employeeId).then(setOverview).catch(() => {})
+
+  const archive = async (person) => {
+    const ok = await confirm({
+      title: `Archive ${person.name}?`,
+      message: 'They become Inactive without the offboarding checklist, and their login (if any) is switched off. Use this for records that should simply not be active; for someone leaving, use Start offboarding.',
+      confirmLabel: 'Archive',
+      tone: 'danger',
+    })
+    if (!ok) return
+    try {
+      await archiveEmployee(person._id)
+      toast.success(`${person.name} archived`)
+      reload()
+    } catch (err) {
+      toast.error(err.message || 'Could not archive')
+    }
+  }
+
+  const restore = async (person) => {
+    try {
+      await restoreEmployee(person._id)
+      toast.success(`${person.name} is active again. Switch their login back on under Users & access if they need one.`)
+      reload()
+    } catch (err) {
+      toast.error(err.message || 'Could not restore')
+    }
+  }
 
   // Something about this person changed (here or in another tab):
   // fetch the overview again without showing the loading state.
@@ -203,9 +221,9 @@ function EmployeeProfile() {
     { label: 'Leave taken', value: plural(leave.summary.approvedDays, 'day'), hint: leave.summary.pendingDays > 0 ? `${leave.summary.pendingDays} pending` : 'No pending requests' },
     { label: 'Open tasks', value: openTasks.length, hint: `${tasks.length} in total` },
     { label: 'Assets held', value: assets.length, hint: assets.length ? assets.map((asset) => asset.category).join(', ') : 'None assigned' },
-    { label: 'Latest pay', value: latestPay ? formatMoney(latestPay.net) : '—', hint: latestPay ? latestPay.month : 'No payslips yet' },
+    seesPay && { label: 'Latest pay', value: latestPay ? formatMoney(latestPay.net) : '—', hint: latestPay ? latestPay.month : 'No payslips yet' },
     { label: 'Last rating', value: latestReview ? `${latestReview.rating} / 5` : '—', hint: latestReview ? latestReview.reviewPeriod : 'Not reviewed yet' },
-  ]
+  ].filter(Boolean)
 
   const details = [
     { label: 'Employee ID', value: employee.employeeId },
@@ -249,6 +267,22 @@ function EmployeeProfile() {
                 <a href={`tel:${employee.phone.replace(/\s/g, '')}`}>{employee.phone}</a>
               </li>
             )}
+            {employee.address && (
+              <li>
+                <MapPin size={14} aria-hidden="true" />
+                <span>{employee.address}</span>
+              </li>
+            )}
+            {employee.emergencyContact?.name && (
+              <li>
+                <Siren size={14} aria-hidden="true" />
+                <span>
+                  Emergency: {employee.emergencyContact.name}
+                  {employee.emergencyContact.relationship ? ` (${employee.emergencyContact.relationship})` : ''} ·{' '}
+                  <a href={`tel:${employee.emergencyContact.phone.replace(/\s/g, '')}`}>{employee.emergencyContact.phone}</a>
+                </span>
+              </li>
+            )}
           </ul>
 
           {openOffboarding ? (
@@ -265,8 +299,16 @@ function EmployeeProfile() {
               <LogOut size={14} aria-hidden="true" />
               <span>Left on {formatDate(pastOffboarding.lastWorkingDay)} ({pastOffboarding.reason})</span>
             </p>
+          ) : employee.status === 'Inactive' ? (
+            canManage && (
+              <div className="p360-header-actions">
+                <Button size="small" variant="secondary" icon={<ArchiveRestore size={14} aria-hidden="true" />} onClick={() => restore(employee)}>
+                  Restore
+                </Button>
+              </div>
+            )
           ) : (
-            employee.status !== 'Inactive' && (
+            can('offboarding.write') && (
               <div className="p360-header-actions">
                 <Button
                   size="small"
@@ -276,6 +318,11 @@ function EmployeeProfile() {
                 >
                   Start offboarding
                 </Button>
+                {canManage && (
+                  <Button size="small" variant="ghost" icon={<Archive size={14} aria-hidden="true" />} onClick={() => archive(employee)}>
+                    Archive
+                  </Button>
+                )}
               </div>
             )
           )}
@@ -369,21 +416,27 @@ function EmployeeProfile() {
           />
         </Section>
 
-        <Section title="Payslips" icon={Wallet} to="/payroll" linkLabel="Payroll" count={payroll.length}>
-          <RecordList
-            items={payroll}
-            empty="No payroll records."
-            render={(item) => (
-              <Row
-                key={item._id}
-                title={item.month}
-                meta={`Basic ${formatMoney(item.basic)} · deductions ${formatMoney(item.deductions)}`}
-                aside={formatMoney(item.net)}
-                badge={item.status}
-              />
-            )}
-          />
-        </Section>
+        {seesPay && (
+          <SalarySection employeeId={employee.employeeId} employeeName={employee.name} canEdit={can('payroll.write')} onChanged={reload} />
+        )}
+
+        {seesPay && (
+          <Section title="Payslips" icon={Wallet} to="/payroll" linkLabel="Payroll" count={payroll.length}>
+            <RecordList
+              items={payroll}
+              empty="No payroll records."
+              render={(item) => (
+                <Row
+                  key={item._id}
+                  title={item.month}
+                  meta={`Basic ${formatMoney(item.basic)} · deductions ${formatMoney(item.deductions)}`}
+                  aside={formatMoney(item.net)}
+                  badge={item.status}
+                />
+              )}
+            />
+          </Section>
+        )}
 
         <Section title="Assets" icon={Laptop} to="/assets" linkLabel="Assets" count={assets.length}>
           <RecordList

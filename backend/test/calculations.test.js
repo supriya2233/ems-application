@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 
 import { mergeDepartmentCounts } from '../src/services/departmentStats.js'
 import { countBy, summariseLeave } from '../src/services/employeeOverview.js'
-import { calculateNet } from '../src/controllers/payrollController.js'
 import { errorHandler } from '../src/middleware/errorHandler.js'
 
 test('department counts come from real employees and tasks', () => {
@@ -40,11 +39,6 @@ test('leave summary only counts approved days as taken', () => {
     pendingDays: 2,
     byType: { Annual: 3, Medical: 1 },
   })
-})
-
-test('payroll net = basic + allowances - deductions', () => {
-  assert.equal(calculateNet({ basic: 65000, allowances: 12000, deductions: 5800 }), 71200)
-  assert.equal(calculateNet({ basic: '1000' }), 1000)
 })
 
 function fakeResponse() {

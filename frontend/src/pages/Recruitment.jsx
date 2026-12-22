@@ -22,6 +22,7 @@ import {
 import { useConfirm, useToast } from '../components/common/feedbackContext'
 import { useLiveRefresh } from '../components/live/liveEventsContext'
 import { formatDay, todayKey } from '../utils/leave'
+import { useAuth } from '../components/auth/authContext'
 
 const initialForm = {
   candidateId: '',
@@ -41,6 +42,7 @@ const initialForm = {
 const VIEW_KEY = 'ems.recruitment.view'
 
 function Recruitment() {
+  const canEdit = useAuth().can('recruitment.write')
   const confirm = useConfirm()
   const toast = useToast()
 
@@ -290,7 +292,7 @@ function Recruitment() {
       label: 'Actions',
       render: (candidate) => (
         <div className="table-actions">
-          {candidate.status === 'Selected' && (
+          {canEdit && candidate.status === 'Selected' && (
             <Button size="small" onClick={() => setHiring(candidate)}>
               Hire
             </Button>
@@ -298,17 +300,21 @@ function Recruitment() {
           <Button size="small" variant="secondary" onClick={() => setViewCandidate(candidate)}>
             View
           </Button>
-          <Button size="small" variant="secondary" onClick={() => openEditModal(candidate)}>
-            Edit
-          </Button>
-          <Button
-            size="small"
-            variant="ghost"
-            aria-label={`Delete ${candidate.candidateName}`}
-            onClick={() => handleDelete(candidate)}
-          >
-            Delete
-          </Button>
+          {canEdit && (
+            <>
+              <Button size="small" variant="secondary" onClick={() => openEditModal(candidate)}>
+                Edit
+              </Button>
+              <Button
+                size="small"
+                variant="ghost"
+                aria-label={`Delete ${candidate.candidateName}`}
+                onClick={() => handleDelete(candidate)}
+              >
+                Delete
+              </Button>
+            </>
+          )}
         </div>
       ),
     },
@@ -326,9 +332,11 @@ function Recruitment() {
         title="Recruitment"
         description="Move candidates through the pipeline and hire them straight into onboarding."
         action={
-          <Button icon={<Plus size={16} aria-hidden="true" />} onClick={openAddModal}>
-            Add candidate
-          </Button>
+          canEdit && (
+            <Button icon={<Plus size={16} aria-hidden="true" />} onClick={openAddModal}>
+              Add candidate
+            </Button>
+          )
         }
       />
 

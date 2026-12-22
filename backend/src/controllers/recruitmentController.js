@@ -1,4 +1,6 @@
+import { can } from '../services/permissions.js'
 import Recruitment from '../models/Recruitment.js'
+import { WRITABLE, pickFields } from '../services/fields.js'
 import { findPage } from '../services/pagination.js'
 import { AppError } from '../middleware/errorHandler.js'
 import { assignId } from '../services/idService.js'
@@ -61,10 +63,9 @@ export const getRecruitment = async (
 
 
 export const createRecruitment = async (req, res) => {
-  const body = { ...req.body }
+  const body = pickFields(req.body, WRITABLE.recruitment)
   await assignId('recruitment', Recruitment, body)
 
-  delete body.employeeId // set only by the Hire action
   if (body.status === 'Hired') {
     throw new AppError(400, 'Add the candidate first, then use Hire to create their employee record')
   }
@@ -80,11 +81,7 @@ export const createRecruitment = async (req, res) => {
 }
 
 export const updateRecruitment = async (req, res) => {
-  const body = { ...req.body }
-  delete body.candidateId // IDs never change after creation
-
-  delete body.employeeId // set only by the Hire action
-  delete body.hiredAt
+  const body = pickFields(req.body, WRITABLE.recruitment)
 
   const before = await Recruitment.findById(req.params.id).lean()
 
@@ -145,11 +142,15 @@ export const deleteRecruitment = async (
 
 /*
  * POST /api/recruitment/:id/hire
- * { role, department, joiningDate, employmentType, email, phone?, manager? }
+ * { role, department, joiningDate, employmentType, email, phone?, manager?,
+ *   salary?: { basic, allowances, deductions } }
  * → { employee, onboarding, candidate }
+ * Starting pay is only taken from someone allowed to set pay.
  */
 export const hireCandidateHandler = async (req, res) => {
-  const data = await hireCandidate(req.params.id, req.body)
+  const { salary, ...rest } = req.body ?? {}
+  const input = { ...rest, actor: req.user?.name, ...(can(req.user, 'payroll.write') && salary && { salary }) }
+  const data = await hireCandidate(req.params.id, input)
 
   res.status(201).json({
     success: true,

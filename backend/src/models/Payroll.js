@@ -79,6 +79,12 @@ const payrollSchema = new mongoose.Schema(
       dayRate: Number,
       lossOfPay: Number,
       otherDeductions: Number,
+      // Company deductions (Settings), e.g. [{ name: 'Provident Fund', amount: 1800 }]
+      statutory: {
+        type: [{ name: String, amount: Number, _id: false }],
+        default: undefined,
+      },
+      statutoryTotal: Number,
     },
   },
   {

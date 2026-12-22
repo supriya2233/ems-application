@@ -42,7 +42,7 @@ const announcementSchema = new mongoose.Schema(
     author: {
       type: String,
       trim: true,
-      default: 'Administrator', // no login in this app
+      default: 'System', // set to the signed-in person when posted
     },
     publishedAt: {
       type: Date,

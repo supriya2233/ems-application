@@ -1,6 +1,6 @@
 import Leave from '../models/Leave.js'
-import { getBalances, getCoverage } from '../services/leaveService.js'
-import { balanceWarning } from '../services/leaveRules.js'
+import { approvalContext, getCoverage, loadApprovalDirectory, overBalance } from '../services/leaveService.js'
+import { chainDecision } from '../services/approvalChain.js'
 import { getOverdueSteps } from '../services/onboardingService.js'
 import { getDocumentAlerts } from '../services/documentService.js'
 
@@ -25,19 +25,28 @@ const documentSummary = (document) => ({
  *   document-verify  a document waiting for verification (verify)
  */
 export const getApprovals = async (req, res) => {
-  const pending = await Leave.find({ status: 'Pending' }).sort({ createdAt: 1 }).lean()
+  const [allPending, directory] = await Promise.all([
+    Leave.find({ status: 'Pending' }).sort({ createdAt: 1 }).lean(),
+    loadApprovalDirectory(),
+  ])
+
+  // Who may act on each request (Settings → Leave approval). A manager
+  // sees only the ones they can decide; admins see them all.
+  const approverName = directory.nameOf[req.user.employeeId] || ''
+  const withChain = allPending.map((leave) => {
+    const context = approvalContext(leave, directory)
+    const own = leave.employeeId && leave.employeeId === req.user.employeeId
+    const decision = chainDecision({ ...context, action: 'approve', role: req.user.role, approverName })
+    return { leave, context, own, decision }
+  })
+  const pending = withChain.filter(({ decision, own }) => req.user.role === 'admin' || (!decision.problem && !own))
 
   const leaveItems = await Promise.all(
-    pending.map(async (leave) => {
-      const year = new Date(leave.from).getUTCFullYear()
-
-      const [balances, coverage] = await Promise.all([
-        getBalances(leave.employeeId, year, { excludeId: leave._id }),
-        getCoverage(leave),
-      ])
-
-      const balance = balances.find((item) => item.type === leave.type) || null
-      const warnings = [balanceWarning(balance, leave.days), coverage.message].filter(Boolean)
+    pending.map(async ({ leave, context, decision }) => {
+      // Approving counts approved leave only (others may still be rejected).
+      const [over, coverage] = await Promise.all([overBalance(leave), getCoverage(leave)])
+      const { balance } = over
+      const warnings = [over.note, coverage.message].filter(Boolean)
 
       return {
         kind: 'leave',
@@ -47,6 +56,16 @@ export const getApprovals = async (req, res) => {
         balance,
         coverage,
         warnings,
+        // { policy, days }: lets the inbox say "needs an admin" / "blocked" / "N unpaid"
+        overBalance: over.over ? { policy: over.policy, days: over.over } : null,
+        // Which step it is at, and whether this person's "approve" is the final one.
+        approval: {
+          mode: context.mode,
+          stage: context.stage,
+          waitingFor: context.waitingFor,
+          managerApproval: leave.managerApproval?.at ? leave.managerApproval : null,
+          final: decision.final,
+        },
       }
     }),
   )

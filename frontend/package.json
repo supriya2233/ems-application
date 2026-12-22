@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "dev:demo": "vite --mode demo"
+    "dev:demo": "vite --mode demo",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "lucide-react": "^1.31.0",
@@ -18,6 +19,7 @@
     "recharts": "^3.10.1"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",

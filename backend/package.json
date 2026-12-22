@@ -4,12 +4,17 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test",
+    "test": "node --test --test-force-exit test/*.test.js",
     "dev": "nodemon src/server.js",
     "start": "node src/server.js",
     "repair-data": "node scripts/repair-data.js",
     "seed:demo": "node scripts/seed-demo.js",
-    "demo": "node scripts/demo-server.js"
+    "demo": "node scripts/demo-server.js",
+    "create-admin": "node scripts/create-admin.js",
+    "samples": "node scripts/generate-samples.js",
+    "migrate:salaries": "node scripts/migrate-salaries.js",
+    "email:test": "node scripts/send-test-email.js",
+    "test:api": "node --test --test-force-exit --test-global-setup=test/api/globalSetup.js test/api/*.test.js"
   },
   "keywords": [],
   "author": "",
@@ -22,6 +27,7 @@
     "mongoose": "^9.9.2"
   },
   "devDependencies": {
+    "mongodb-memory-server": "^12.1.0",
     "nodemon": "^3.1.14"
   }
 }

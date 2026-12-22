@@ -67,8 +67,14 @@ export function errorHandler(error, req, res, next) {
     }
   }
 
+  if (status === 429 && error.retryAfter) res.set('Retry-After', String(error.retryAfter))
+
   res.status(status).json({
     success: false,
     message,
+    // A machine-readable reason the frontend can act on, e.g.
+    // HAS_HISTORY → offer "Archive instead" (AppError only).
+    ...(error instanceof AppError && error.code && { code: error.code }),
+    ...(error instanceof AppError && error.details && { details: error.details }),
   })
 }

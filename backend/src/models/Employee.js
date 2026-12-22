@@ -45,6 +45,19 @@ const employeeSchema = new mongoose.Schema(
       trim: true,
     },
 
+    // Kept up to date by the person themselves (My space) or HR.
+    address: {
+      type: String,
+      trim: true,
+      maxlength: 300,
+    },
+
+    emergencyContact: {
+      name: { type: String, trim: true, maxlength: 80 },
+      relationship: { type: String, trim: true, maxlength: 40 },
+      phone: { type: String, trim: true, maxlength: 20 },
+    },
+
     joiningDate: {
       type: Date,
       required: true,

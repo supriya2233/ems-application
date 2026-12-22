@@ -44,11 +44,23 @@ export function highestNumber(ids, prefix) {
  * ID already in the collection, so existing records are respected.
  */
 export async function nextId(key, Model) {
+  const [id] = await reserveIds(key, Model, 1)
+  return id
+}
+
+/*
+ * reserveIds('employees', Employee, 3) → ['EMP017', 'EMP018', 'EMP019']
+ *
+ * One counter update for a whole batch (CSV import). The numbers are
+ * taken even if the batch then fails, so a failed import leaves a gap
+ * in the IDs; it never reuses one.
+ */
+export async function reserveIds(key, Model, count) {
   const { prefix, field } = ID_FORMATS[key]
 
   let counter = await Counter.findOneAndUpdate(
     { _id: key },
-    { $inc: { seq: 1 } },
+    { $inc: { seq: count } },
     { returnDocument: 'after' },
   )
 
@@ -66,12 +78,13 @@ export async function nextId(key, Model) {
 
     counter = await Counter.findOneAndUpdate(
       { _id: key },
-      { $inc: { seq: 1 } },
+      { $inc: { seq: count } },
       { returnDocument: 'after' },
     )
   }
 
-  return formatId(prefix, counter.seq)
+  const first = counter.seq - count + 1
+  return Array.from({ length: count }, (_, index) => formatId(prefix, first + index))
 }
 
 /*

@@ -2,8 +2,10 @@ import { API_BASE } from './apiClient'
 
 const API_URL = `${API_BASE}/attendance`
 
-export const getAttendance = async () => {
-  const response = await fetch(API_URL)
+/* getAttendance({ date: '2026-10-05' }) or ({ from, to }): only those days. */
+export const getAttendance = async (filters = {}) => {
+  const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString()
+  const response = await fetch(query ? `${API_URL}?${query}` : API_URL)
 
   const result = await response.json()
 

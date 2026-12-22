@@ -1,3 +1,4 @@
+import Salary from '../models/Salary.js'
 import Employee from '../models/Employee.js'
 import Department from '../models/Department.js'
 import Attendance from '../models/Attendance.js'
@@ -95,14 +96,12 @@ export async function linkEmployee(body, link, { isUpdate = false } = {}) {
 export async function assertDepartmentExists(name) {
   if (name === undefined) return
 
-  const count = await Department.estimatedDocumentCount()
-  if (count === 0) return
+  if (await Department.exists({ name })) return
+  // No departments at all yet: anything goes. (exists(), not a count:
+  // a count can't run inside a transaction.)
+  if (!(await Department.exists({}))) return
 
-  const exists = await Department.exists({ name })
-
-  if (!exists) {
-    throw new AppError(400, `Department "${name}" does not exist. Create it on the Departments page first.`)
-  }
+  throw new AppError(400, `Department "${name}" does not exist. Create it on the Departments page first.`)
 }
 
 /* After an employee edit: refresh every copy of their name/department. */
@@ -140,4 +139,25 @@ export async function propagateDepartmentRename(oldName, newName) {
       model.updateMany({ [field]: oldName }, { $set: { [field]: newName } }),
     ),
   )
+}
+
+/*
+ * How many records in other modules belong to this employee,
+ * e.g. { leave: 3, payroll: 2 } (modules with none are left out).
+ * An employee with any history is archived, never deleted: deleting
+ * would leave those records pointing at nobody.
+ */
+export async function employeeHistory(employeeId) {
+  const counts = await Promise.all(
+    EMPLOYEE_LINKS.map((link) => link.model.countDocuments({ [link.idField]: employeeId })),
+  )
+  const history = {}
+  EMPLOYEE_LINKS.forEach((link, index) => {
+    if (counts[index] > 0) history[link.label] = counts[index]
+  })
+  const hires = await Recruitment.countDocuments({ employeeId })
+  if (hires > 0) history.recruitment = hires
+  const salaries = await Salary.countDocuments({ employeeId })
+  if (salaries > 0) history.salary = salaries
+  return history
 }
